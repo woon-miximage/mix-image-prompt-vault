@@ -1176,7 +1176,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         {chatMessages.length === 0 ? (
           <div className="kimi-empty-welcome">
             <EmotionAvatar emotionId="greeting" size={76} />
-            <h3>สวัสดีครับมิก! จ๋องแจ๋งพร้อมช่วยวิเคราะห์ภาพ แตกพรอมต์ และแต่งเพลง Suno v6 แล้ว</h3>
+            <h3>สวัสดีครับลูกพี่! จ๋องแจ๋งพร้อมช่วยวิเคราะห์ภาพ แตกพรอมต์ และแต่งเพลง Suno v6 แล้ว</h3>
             <p>
               โหลดฐานข้อมูล Persona, SOP 6 ขั้น, โปรไฟล์ MIX-IMAGE และคู่มือ Suno v6 ฉบับ 139 หน้าเรียบร้อย ลากรูปมาวาง, `Ctrl+V` หรือพิมพ์โจทย์ได้เลย
             </p>
@@ -1222,7 +1222,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                   key={msg.id}
                   className={`kimi-msg-row ${msg.role === 'user' ? 'is-user' : 'is-assistant'} ${msg.isError ? 'is-error' : ''}`}
                 >
-                  <div className="kimi-msg-avatar" title={emo ? `ท่าทาง: ${emo.label}` : 'คุณมิก'}>
+                  <div className="kimi-msg-avatar" title={emo ? `ท่าทาง: ${emo.label}` : 'ลูกพี่'}>
                     {msg.role === 'user' ? (
                       <ThreeDIcon name="80_mascot-idle" size={32} />
                     ) : (
@@ -1232,7 +1232,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                   <div className="kimi-msg-bubble">
                     <div className="kimi-msg-meta">
                       <div className="jongjang-msg-sender-row">
-                        <strong>{msg.role === 'user' ? 'มิก (MIX-IMAGE)' : 'จ๋องแจ๋ง'}</strong>
+                        <strong>{msg.role === 'user' ? 'ลูกพี่ (MIX-IMAGE)' : 'จ๋องแจ๋ง'}</strong>
                         {emo && (
                           <span className="jongjang-msg-emo-pill">
                             {emo.emoji} {emo.label}
