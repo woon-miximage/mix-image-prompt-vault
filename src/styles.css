@@ -11904,4 +11904,781 @@ a:hover > .three-d-icon,
   }
 }
 
+/* ==========================================================================
+   KIMI VISION PROMPT STUDIO (AWS BEDROCK KIMI K3.1 MULTIMODAL ASSISTANT)
+   ========================================================================== */
+.hero-kimi-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.62rem 1.05rem;
+  border-radius: 999px;
+  background: linear-gradient(150deg, #FFFFFF 0%, #EEF6EC 100%);
+  border: 1.5px solid #B7D4B6;
+  color: #1F5B46;
+  font-size: 0.84rem;
+  font-weight: 800;
+  box-shadow:
+    0 6px 16px -2px rgba(46, 125, 98, 0.12),
+    inset 0 1.5px 0 #FFFFFF;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.hero-kimi-btn:hover {
+  transform: translateY(-2px);
+  border-color: #2E7D62;
+  box-shadow: 0 10px 22px -4px rgba(46, 125, 98, 0.2), inset 0 1.5px 0 #FFFFFF;
+}
+
+.kimi-banner-launch-btn {
+  margin-top: 0.85rem;
+}
+
+.right-ai-tile.kimi-highlight-tile {
+  background: linear-gradient(150deg, #E8F4E8 0%, #D9ECD9 100%);
+  border-color: #9DC599;
+  color: #1E5642;
+}
+
+.kimi-studio-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.kimi-hero-card,
+.kimi-config-card,
+.kimi-chat-board,
+.kimi-composer-card {
+  background: linear-gradient(160deg, #FFFFFF 0%, #FAFDF9 48%, #EEF6EC 100%);
+  border: 1.5px solid #CFE3CF;
+  border-radius: 1.35rem;
+  box-shadow:
+    0 10px 26px -5px rgba(46, 125, 98, 0.09),
+    0 3px 8px -2px rgba(28, 45, 36, 0.04),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -2px 5px rgba(46, 125, 98, 0.035);
+}
+
+.kimi-hero-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.35rem;
+}
+
+.kimi-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.kimi-hero-left h2 {
+  margin: 0.2rem 0 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #1C2D24;
+}
+
+.kimi-hero-left p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #4A5E52;
+  line-height: 1.45;
+}
+
+.kimi-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.kimi-aws-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.16rem 0.58rem;
+  border-radius: 999px;
+  background: #E8F4E8;
+  border: 1px solid #B7D4B6;
+  color: #205B47;
+}
+
+.kimi-conn-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.16rem 0.58rem;
+  border-radius: 999px;
+  background: #FFF7E6;
+  border: 1px solid #F5D08A;
+  color: #9A5B13;
+}
+
+.kimi-conn-pill.status-ready {
+  background: #E7F7EE;
+  border-color: #93D6B0;
+  color: #1B6843;
+}
+
+.kimi-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kimi-model-select {
+  min-height: 38px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.85rem;
+  border: 1.5px solid #CFE3CF;
+  background: #FFFFFF;
+  color: #1C2D24;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kimi-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  min-height: 38px;
+  padding: 0.4rem 0.78rem;
+  border-radius: 0.85rem;
+  background: linear-gradient(150deg, #FFFFFF 0%, #F2F7F1 100%);
+  border: 1.5px solid #CFE3CF;
+  color: #1C2D24;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 3px 8px rgba(46, 125, 98, 0.06), inset 0 1px 0 #FFFFFF;
+}
+
+.kimi-top-btn.active {
+  background: linear-gradient(145deg, #359172 0%, #266A53 100%);
+  border-color: #1F5A45;
+  color: #FFFFFF;
+}
+
+.kimi-top-btn.danger:hover {
+  background: #FFEBE8;
+  border-color: #F5B7B1;
+  color: #D94E5A;
+}
+
+.kimi-config-card {
+  padding: 1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.kimi-config-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.kimi-config-head strong {
+  display: block;
+  font-size: 0.88rem;
+  color: #1C2D24;
+}
+
+.kimi-config-head span {
+  display: block;
+  font-size: 0.75rem;
+  color: #5C7064;
+}
+
+.kimi-health-msg {
+  font-size: 0.74rem !important;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: #F4F7F2;
+  border: 1px solid #D9E9D9;
+}
+
+.kimi-health-msg.ready {
+  background: #E8F5E9;
+  color: #205B47 !important;
+  border-color: #A7C8A3;
+}
+
+.kimi-health-msg.error {
+  background: #FFEBE8;
+  color: #B83743 !important;
+  border-color: #F5B7B1;
+}
+
+.kimi-config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.kimi-config-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.kimi-config-field span {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #2B3D33;
+}
+
+.kimi-config-field input,
+.kimi-persona-textarea {
+  width: 100%;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.8rem;
+  border: 1.5px solid #CFE3CF;
+  background: #F8FBF7;
+  color: #1C2D24;
+  font-size: 0.84rem;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.kimi-passcode-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.kimi-eye-btn {
+  min-width: 38px;
+  height: 38px;
+  border-radius: 0.75rem;
+  border: 1.5px solid #CFE3CF;
+  background: #FFFFFF;
+  color: #2B3D33;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.kimi-config-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.kimi-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.kimi-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.42rem 0.8rem;
+  border-radius: 999px;
+  background: linear-gradient(150deg, #FFFFFF 0%, #F3F8F2 100%);
+  border: 1.5px solid #CFE3CF;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #3E5246;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: 0 3px 8px rgba(46, 125, 98, 0.05), inset 0 1px 0 #FFFFFF;
+}
+
+.kimi-toggle-pill input {
+  accent-color: #2E7D62;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+.kimi-toggle-pill.active {
+  background: linear-gradient(145deg, #E8F4E8 0%, #D9ECD9 100%);
+  border-color: #2E7D62;
+  color: #1C4B3B;
+}
+
+.kimi-chat-board {
+  padding: 1rem 1.15rem;
+  min-height: 320px;
+  max-height: 540px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.kimi-empty-welcome {
+  margin: auto;
+  text-align: center;
+  max-width: 540px;
+  padding: 1.5rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.kimi-empty-welcome h3 {
+  margin: 0.35rem 0 0;
+  font-size: 1.05rem;
+  color: #1C2D24;
+}
+
+.kimi-empty-welcome p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #5C7064;
+  line-height: 1.5;
+}
+
+.kimi-starter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+}
+
+.kimi-starter-chip,
+.kimi-quick-chip {
+  padding: 0.42rem 0.78rem;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #FFFFFF 0%, #EEF6EC 100%);
+  border: 1px solid #CFE3CF;
+  color: #1F5B46;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 2px 6px rgba(46, 125, 98, 0.06), inset 0 1px 0 #FFFFFF;
+}
+
+.kimi-starter-chip:hover,
+.kimi-quick-chip:hover {
+  border-color: #2E7D62;
+  background: #E8F4E8;
+}
+
+.kimi-messages-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.kimi-msg-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.kimi-msg-row.is-user {
+  flex-direction: row-reverse;
+}
+
+.kimi-msg-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #FFFFFF 0%, #EAF3E9 100%);
+  border: 1px solid #CFE3CF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(46, 125, 98, 0.08);
+}
+
+.kimi-msg-bubble {
+  max-width: min(86%, 720px);
+  padding: 0.85rem 1rem;
+  border-radius: 1.15rem;
+  background: #FFFFFF;
+  border: 1.5px solid #D9E9D9;
+  box-shadow: 0 6px 16px rgba(46, 125, 98, 0.06), inset 0 1px 0 #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.kimi-msg-row.is-user .kimi-msg-bubble {
+  background: linear-gradient(150deg, #E8F4E8 0%, #DCEEDC 100%);
+  border-color: #A7C8A3;
+}
+
+.kimi-msg-row.is-error .kimi-msg-bubble {
+  background: #FFF5F5;
+  border-color: #F5B7B1;
+}
+
+.kimi-msg-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.7rem;
+  color: #5C7064;
+}
+
+.kimi-msg-meta strong {
+  color: #1C2D24;
+  font-size: 0.75rem;
+}
+
+.kimi-msg-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.kimi-msg-thumb {
+  width: 92px;
+  height: 92px;
+  object-fit: cover;
+  border-radius: 0.8rem;
+  border: 1.5px solid #B7D4B6;
+  box-shadow: 0 4px 10px rgba(28, 45, 36, 0.1);
+}
+
+.kimi-stripped-img-tag {
+  font-size: 0.72rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.6rem;
+  background: #F4F7F2;
+  border: 1px solid #D9E9D9;
+  color: #4A5E52;
+}
+
+.kimi-msg-text {
+  font-size: 0.84rem;
+  line-height: 1.58;
+  color: #1C2D24;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.kimi-reasoning-box {
+  margin-top: 0.15rem;
+}
+
+.kimi-reasoning-toggle {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #2E7D62;
+  cursor: pointer;
+}
+
+.kimi-reasoning-content {
+  margin: 0.4rem 0 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.75rem;
+  background: #F4F7F2;
+  border: 1px solid #DCEADC;
+  color: #4A5E52;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow-y: auto;
+  font-family: inherit;
+}
+
+.kimi-extracted-card {
+  margin-top: 0.35rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1.05rem;
+  background: linear-gradient(155deg, #F8FBF7 0%, #EDF5EC 100%);
+  border: 1.5px solid #B9D8B9;
+  box-shadow: 0 6px 16px rgba(46, 125, 98, 0.08), inset 0 1.5px 0 #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.kimi-extracted-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.kimi-ext-eyebrow {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #2E7D62;
+}
+
+.kimi-extracted-header h4 {
+  margin: 0.1rem 0 0;
+  font-size: 0.96rem;
+  color: #1C2D24;
+}
+
+.kimi-ext-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.kimi-ext-pill {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #CFE3CF;
+  color: #205B47;
+}
+
+.kimi-ext-block {
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.8rem;
+  background: #FFFFFF;
+  border: 1px solid #DCEADC;
+}
+
+.kimi-ext-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.25rem;
+}
+
+.kimi-ext-block-head strong {
+  font-size: 0.74rem;
+  color: #205B47;
+}
+
+.kimi-mini-copy {
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid #CFE3CF;
+  background: #F4F7F2;
+  color: #2E7D62;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kimi-ext-block p {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.48;
+  color: #2B3D33;
+  word-break: break-word;
+}
+
+.kimi-ext-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.kimi-ext-notes {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #4A5E52;
+  line-height: 1.45;
+}
+
+.kimi-ext-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+
+.kimi-typing-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: #2E7D62;
+  font-weight: 700;
+}
+
+.kimi-typing-indicator p {
+  margin: 0;
+}
+
+.kimi-composer-card {
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.kimi-composer-card.is-drag-over {
+  border-color: #2E7D62;
+  box-shadow: 0 0 0 3px rgba(46, 125, 98, 0.2);
+}
+
+.kimi-quick-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.kimi-attached-preview-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.kimi-attached-item {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 0.8rem;
+  overflow: hidden;
+  border: 1.5px solid #2E7D62;
+}
+
+.kimi-attached-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kimi-remove-attach {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(28, 45, 36, 0.8);
+  color: #FFFFFF;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kimi-input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.55rem;
+}
+
+.kimi-attach-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 0.9rem;
+  border: 1.5px solid #CFE3CF;
+  background: linear-gradient(145deg, #FFFFFF 0%, #EEF6EC 100%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.kimi-chat-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 140px;
+  padding: 0.58rem 0.85rem;
+  border-radius: 0.9rem;
+  border: 1.5px solid #CFE3CF;
+  background: #FFFFFF;
+  color: #1C2D24;
+  font-size: 0.86rem;
+  font-family: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.kimi-send-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 1.05rem;
+  border-radius: 0.95rem;
+  border: 1px solid #1E5642;
+  background: linear-gradient(145deg, #359172 0%, #266A53 100%);
+  color: #FFFFFF;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  box-shadow: 0 6px 14px rgba(46, 125, 98, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.kimi-send-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 767px) {
+  .kimi-hero-card {
+    padding: 0.9rem;
+  }
+
+  .kimi-config-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .kimi-chat-board {
+    max-height: none;
+    overflow-y: visible;
+    min-height: 220px;
+    padding: 0.78rem;
+  }
+
+  .kimi-msg-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .kimi-msg-bubble {
+    max-width: calc(100% - 38px);
+    padding: 0.72rem 0.85rem;
+  }
+
+  .kimi-chat-input,
+  .kimi-config-field input,
+  .kimi-persona-textarea {
+    font-size: 16px;
+  }
+
+  .kimi-input-row {
+    flex-wrap: wrap;
+  }
+
+  .kimi-send-btn {
+    width: 100%;
+  }
+}
+
+
 

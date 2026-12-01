@@ -1,5 +1,6 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { KimiVisionStudio } from './components/KimiVisionStudio'
 import { ICON_BY_ID, ICON_MANIFEST } from './lib/iconManifest'
 import {
   deleteCloudAccount,
@@ -1052,6 +1053,7 @@ const Sidebar = memo(function Sidebar({
     { id: 'favorites', label: 'รายการโปรด', icon: 'heart', icon3d: '03_favorites', count: favoritesCount },
     { id: 'notes', label: 'โน้ตส่วนตัว', icon: 'note', icon3d: '14_category-writing', count: notesCount },
     { id: 'savings', label: 'เงินออม / บัญชี', icon: 'wallet', icon3d: '38_finance-wallet', count: null },
+    { id: 'kimi', label: 'Kimi Vision AI', icon: 'sparkles', icon3d: '51_ai-chat', count: null },
     { id: 'ai-tools', label: 'เครื่องมือ AI', icon: 'wrench', icon3d: '53_ai-studio', count: null },
     { id: 'reports', label: 'รายงาน', icon: 'chart', icon3d: '08_analytics', count: null },
     { id: 'profile', label: 'ตั้งค่า', icon: 'settings', icon3d: '09_settings', count: null },
@@ -1220,6 +1222,7 @@ const RightSidebar = memo(function RightSidebar({
   onSaveNote,
   onOpenDownload,
   onOpenReports,
+  onOpenKimi,
   onLockScreen,
 }) {
   const isCollapsed = collapsed && !isDrawerOpen
@@ -1372,6 +1375,17 @@ const RightSidebar = memo(function RightSidebar({
               <span>ทางลัด AI Creative</span>
             </div>
             <div className="right-ai-shortcuts">
+              <button
+                type="button"
+                className="right-ai-tile kimi-highlight-tile"
+                onClick={() => {
+                  onOpenKimi?.()
+                  onCloseDrawer?.()
+                }}
+              >
+                <ThreeDIcon name="51_ai-chat" size={26} />
+                <span>Kimi แกะพรอมต์</span>
+              </button>
               <a href="https://miximageai.online/" target="_blank" rel="noopener noreferrer" className="right-ai-tile">
                 <ThreeDIcon name="48_ai-image" size={26} />
                 <span>สร้างภาพ AI</span>
@@ -1383,10 +1397,6 @@ const RightSidebar = memo(function RightSidebar({
               <a href="https://miximage-lyric.netlify.app/" target="_blank" rel="noopener noreferrer" className="right-ai-tile">
                 <ThreeDIcon name="52_ai-writing" size={26} />
                 <span>เขียนสคริปต์</span>
-              </a>
-              <a href="https://www.canva.com/" target="_blank" rel="noopener noreferrer" className="right-ai-tile">
-                <ThreeDIcon name="50_ai-video" size={26} />
-                <span>Canva Studio</span>
               </a>
             </div>
           </div>
@@ -1938,10 +1948,11 @@ const PROMPT_DRAFT_KEY = 'mix-image-prompt-vault.prompt-editor-draft.v1'
 
 function PromptEditor({ item, folders = [], defaultCategory = 'main', defaultFolder = '', onClose, onSave }) {
   const isEditing = Boolean(item?.id)
+  const hasPrefill = Boolean(item && !isEditing && (item.title || item.promptText || item.imageUrls?.length))
   const [form, setForm] = useState(() => {
     const initialCategory = item?.category || defaultCategory || 'main'
     const initialFolder = (item?.folder || defaultFolder || '').trim()
-    if (!isEditing) {
+    if (!isEditing && !hasPrefill) {
       try {
         const savedDraft = sessionStorage.getItem(PROMPT_DRAFT_KEY)
         if (savedDraft) {
@@ -1970,7 +1981,7 @@ function PromptEditor({ item, folders = [], defaultCategory = 'main', defaultFol
   const [imageFile, setImageFile] = useState(null)
   const [imagePreview, setImagePreview] = useState(() => {
     if (item?.imageUrls?.[0]) return item.imageUrls[0]
-    if (!isEditing) {
+    if (!isEditing && !hasPrefill) {
       try {
         const savedDraft = sessionStorage.getItem(PROMPT_DRAFT_KEY)
         if (savedDraft) {
@@ -6233,6 +6244,8 @@ function App() {
       setQuickFilter('hasNote')
     } else if (menuId === 'savings') {
       setPage('savings')
+    } else if (menuId === 'kimi') {
+      setPage('kimi')
     } else if (menuId === 'ai-tools') {
       setPage('ai-tools')
     } else if (menuId === 'reports') {
@@ -6491,6 +6504,8 @@ function App() {
                   ? 'โน้ตและเทคนิคส่วนตัว'
                   : page === 'savings'
                   ? 'เงินออม & บัญชีเสมือน'
+                  : page === 'kimi'
+                  ? 'Kimi AI วิเคราะห์ภาพ & แตกพรอมต์'
                   : page === 'ai-tools'
                   ? 'เครื่องมือ AI สร้างสรรค์'
                   : page === 'reports'
@@ -6671,6 +6686,14 @@ function App() {
                     >
                       <ThreeDIcon name="57_ai-magic" size={24} eager fallback="rocket" />
                       <span>เริ่มใช้งานทันที →</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="hero-kimi-btn"
+                      onClick={() => handleSelectMenu('kimi')}
+                    >
+                      <ThreeDIcon name="51_ai-chat" size={22} eager />
+                      <span>Kimi แกะพรอมต์จากภาพ</span>
                     </button>
                     <HeroClockBadge />
                   </div>
@@ -7373,6 +7396,24 @@ function App() {
           </>
         )}
 
+        {page === 'kimi' && (
+          <KimiVisionStudio
+            items={items}
+            categories={categories}
+            flash={flash}
+            ThreeDIcon={ThreeDIcon}
+            Icon={Icon}
+            onCopyText={copyPromptText}
+            onQuickSavePrompt={saveItem}
+            onImportToEditor={(prefill) => {
+              setEditorItem({
+                ...emptyForm,
+                ...prefill,
+              })
+            }}
+          />
+        )}
+
         {page === 'ai-tools' && (
           <>
             <section className="section-block">
@@ -7380,7 +7421,15 @@ function App() {
                 <div className="ai-suite-banner-text">
                   <span className="eyebrow">MIX-IMAGE AI CREATIVE SUITE</span>
                   <h2>ศูนย์รวมเครื่องมือ AI สร้างสรรค์งานภาพ เสียง วิดีโอ และโค้ด</h2>
-                  <p>เชื่อมต่อตรงสู่ระบบสร้างภาพ เสียงดนตรี SunoAI v5, เขียนสคริปต์ Google AI Studio และคลังข้อมูล Cloud</p>
+                  <p>เชื่อมต่อตรงสู่ระบบสร้างภาพ เสียงดนตรี SunoAI v5, Kimi K3.1 วิเคราะห์ภาพ และคลังข้อมูล Cloud</p>
+                  <button
+                    type="button"
+                    className="primary-button kimi-banner-launch-btn"
+                    onClick={() => handleSelectMenu('kimi')}
+                  >
+                    <ThreeDIcon name="51_ai-chat" size={20} />
+                    <span>เปิดแชท Kimi Vision วิเคราะห์ภาพ → แตกพรอมต์</span>
+                  </button>
                 </div>
                 <ThreeDIcon name="84_mascot-working" size={120} eager />
               </div>
@@ -7681,6 +7730,7 @@ function App() {
         onSaveNote={saveItem}
         onOpenDownload={() => setShowDownloadModal(true)}
         onOpenReports={() => handleSelectMenu('reports')}
+        onOpenKimi={() => handleSelectMenu('kimi')}
         onLockScreen={() => {
           clearUnlock()
           setUnlocked(false)
@@ -7710,7 +7760,7 @@ function App() {
         folders={allFolders}
         defaultCategory={editorItem?.category || (categoryFilter === 'all' ? 'main' : categoryFilter)}
         defaultFolder={editorItem?.folder || activeFolderDefault}
-        onClose={() => { setEditorItem(null); setPage('home') }}
+        onClose={() => { setEditorItem(null); if (page === 'add') setPage('home') }}
         onSave={saveItem}
       />
     )}
