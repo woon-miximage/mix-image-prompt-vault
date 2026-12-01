@@ -27,37 +27,37 @@ const KIMI_MODELS = [
 const QUICK_PROMPTS = [
   {
     id: 'extract',
-    label: '✨ วิเคราะห์ภาพ → แตกพรอมต์',
+    label: '✨ แกะภาพ → พรอมต์',
     mode: 'analyze_image',
     text: 'วิเคราะห์ภาพนี้แบบละเอียดแล้วแตกเป็น Positive Prompt, Negative Prompt, หมวดหมู่, โมเดลที่แนะนำ และ Tags พร้อมสรุปเทคนิคการจัดแสง/มุมกล้องให้ด้วย',
   },
   {
     id: 'portrait-id',
-    label: '🪪 แกะสไตล์แต่งชุด / ล็อคหน้า',
+    label: '🪪 ล็อคหน้า / แต่งชุด',
     mode: 'analyze_image',
     text: 'ช่วยแกะสไตล์เสื้อผ้า แสงสตูดิโอ ฉากหลัง และองค์ประกอบจากภาพนี้เพื่อทำเป็นพรอมต์เปลี่ยนชุดหรือรีทัชภาพบุคคล โดยรักษาเอกลักษณ์ใบหน้า โครงหน้า และสัดส่วนเดิมอย่างเคร่งครัด',
   },
   {
     id: 'suno-song',
-    label: '🎵 แต่งเพลง Suno v6 + คำอ่านไทย',
+    label: '🎵 แต่งเพลง Suno v6',
     mode: 'suno',
     text: 'ช่วยออกแบบเพลง Suno v6 ตามกฎ 7-Layer, Variety = Off และ R-01–R-22 โดยวาง Intent Card สั้น ๆ แล้วสร้าง Style Prompt (ภาษาอังกฤษ), Exclude Styles (คำนามโดด), Sliders และเนื้อร้องไทย 2 ชุด (ฉบับเผยแพร่ + ฉบับสะกดตามเสียงให้ AI ร้องไม่เพี้ยน)',
   },
   {
     id: 'suno-fusion',
-    label: '🔥 สูตร Fusion 4 ชั้น / 13 แนวไทย',
+    label: '🔥 สูตร Fusion 4 ชั้น',
     mode: 'suno',
     text: 'ช่วยออกแบบสูตร Multi-Style Fusion 4 ชั้นเสียง (Rhythm Anchor + Lead Timbre + Harmony/Texture + Vocal/Mix) สำหรับ Suno v6 โดยระบุ BPM, คีย์/โหมด, Exclude Styles และโครงสร้างท่อนเพลงให้พร้อมกด Generate',
   },
   {
     id: 'refine-cine',
-    label: '🎬 ปรับเป็นโทน Cinematic',
+    label: '🎬 ปรับ Cinematic',
     mode: 'chat',
     text: 'ช่วยนำพรอมต์ล่าสุดที่เราคุยกันมาปรับโทนแสง สี และมุมกล้องให้ดูสมจริงแบบ Cinematic Editorial พร้อมอัปเดตพรอมต์ให้ใหม่ 1 ชุดที่ดีที่สุด',
   },
   {
     id: 'tech-note',
-    label: '📝 สรุปเทคนิคลงโน้ต',
+    label: '📝 สรุปลงโน้ต',
     mode: 'chat',
     text: 'ช่วยสรุปเทคนิคสำคัญ โครงสร้าง คำสั่ง และสิ่งที่ควรระวังจากงานนี้เป็นโน้ตภาษาไทยอ่านง่าย พร้อมจัดให้อยู่ในหมวด note',
   },
@@ -782,23 +782,23 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
               {heroEmotion.emoji} {heroEmotion.label}
             </span>
           </div>
-          <div>
+          <div className="kimi-hero-info">
             <div className="kimi-badge-row">
-              <span className="kimi-aws-pill">จ๋องแจ๋ง AI • Kimi K3.1 Bedrock</span>
+              <span className="kimi-aws-pill">Kimi K3.1 Bedrock</span>
               <span className={`kimi-conn-pill status-${healthStatus}`}>
                 {passcode ? (healthStatus === 'ready' ? 'พร้อมใช้งาน' : 'ตั้งรหัสแล้ว') : 'รอใส่รหัสเชื่อมต่อ'}
               </span>
               <span className={`kimi-conn-pill ${personaSyncStatus === 'cloud' ? 'status-ready' : ''}`}>
                 {personaSyncStatus === 'cloud'
-                  ? `ฐานข้อมูล Persona • ${enabledPersonaCount}/5 โมดูล`
+                  ? `Persona ${enabledPersonaCount}/5`
                   : personaSyncStatus === 'syncing'
-                  ? 'กำลังซิงค์ Persona Cloud...'
-                  : `โหมดออฟไลน์ • ${enabledPersonaCount}/5 โมดูล`}
+                  ? 'กำลังซิงค์...'
+                  : `Local ${enabledPersonaCount}/5`}
               </span>
             </div>
-            <h2>จ๋องแจ๋ง AI Studio — MIX-IMAGE Art &amp; Audio</h2>
+            <h2>จ๋องแจ๋ง AI Studio</h2>
             <p>
-              “มากกว่าแค่สร้างภาพ แต่เราสร้างความรู้สึก” • คู่คิดวิเคราะห์ภาพ แตกพรอมต์ ออกแบบงาน และแต่งเพลง Suno v6 พร้อม 20 ท่าทางอารมณ์
+              MIX-IMAGE Art &amp; Audio • วิเคราะห์ภาพ แตกพรอมต์ และแต่งเพลง Suno v6
             </p>
           </div>
         </div>
@@ -1113,7 +1113,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             checked={identityLock}
             onChange={(e) => setIdentityLock(e.target.checked)}
           />
-          <span>🔒 โหมดล็อคใบหน้า (Identity Lock)</span>
+          <span>🔒 ล็อคใบหน้า</span>
         </label>
 
         <label className={`kimi-toggle-pill ${usePersonaDb ? 'active' : ''}`}>
@@ -1122,7 +1122,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             checked={usePersonaDb}
             onChange={(e) => setUsePersonaDb(e.target.checked)}
           />
-          <span>🧬 ใช้ฐานข้อมูล Persona ({enabledPersonaCount}/5 โมดูล)</span>
+          <span>🧬 Persona ({enabledPersonaCount}/5)</span>
         </label>
 
         <button
@@ -1131,15 +1131,15 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           onClick={() =>
             setTokenSaverMode((curr) => (curr === 'auto' ? 'eco' : curr === 'eco' ? 'full' : 'auto'))
           }
-          title="อัตโนมัติ: ตอบสั้นใช้น้อย ~1K tokens และเปิดความรู้เต็มเฉพาะตอนทำภาพ/Suno"
+          title="อัตโนมัติ: ตอบสั้นใช้น้อย ~900 tokens และเปิดความรู้เต็มเฉพาะตอนทำภาพ/Suno"
         >
           <span>
-            ⚡ ประหยัดโทเคน:{' '}
+            ⚡ โทเคน:{' '}
             {tokenSaverMode === 'auto'
               ? 'อัตโนมัติ'
               : tokenSaverMode === 'eco'
-              ? 'ประหยัดสูงสุด'
-              : 'ส่งฉบับเต็ม'}
+              ? 'ประหยัดสุด'
+              : 'ฉบับเต็ม'}
           </span>
         </button>
 
@@ -1152,11 +1152,11 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           title="สลับโหมดใช้คู่มือ Suno v6 139 หน้า & เติมวิญญาณเพลง AI"
         >
           <span>
-            🎵 คู่มือ Suno v6:{' '}
+            🎵 Suno v6:{' '}
             {sunoKnowledgeMode === 'auto'
               ? 'อัตโนมัติ'
               : sunoKnowledgeMode === 'always'
-              ? 'เปิดบังคับตลอด'
+              ? 'เปิดตลอด'
               : 'ปิด'}
           </span>
         </button>
@@ -1167,7 +1167,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             checked={useVaultContext}
             onChange={(e) => setUseVaultContext(e.target.checked)}
           />
-          <span>📚 จำบริบทคลังพรอมต์ ({Math.min(12, items.length)} รายการ)</span>
+          <span>📚 คลัง ({Math.min(12, items.length)})</span>
         </label>
       </div>
 
@@ -1240,7 +1240,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                         )}
                       </div>
                       {msg.latencyMs && (
-                        <span>
+                        <span className="jongjang-msg-metrics">
                           {(msg.latencyMs / 1000).toFixed(1)}s • {msg.usage?.totalTokens || 0} tokens
                           {msg.usage ? ` (เข้า ${msg.usage.effectiveInputTokens ?? ((msg.usage.inputTokens || 0) + (msg.usage.cacheWriteInputTokens || 0))} / ออก ${msg.usage.outputTokens || 0})` : ''}
                           {msg.promptTier === 'quick' ? ' • ⚡ ตอบไว' : msg.promptTier === 'suno' ? ' • 🎵 Suno' : ''}

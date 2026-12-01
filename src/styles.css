@@ -10859,8 +10859,8 @@ a:hover > .three-d-icon,
   }
 }
 
-/* Standard Wide Desktops (1360px - 1499px) */
-@media (min-width: 1360px) and (max-width: 1499px) {
+/* Standard Wide Desktops (1360px - 1559px): Crisp 7-col Categories & Spacious 3-col Cards */
+@media (min-width: 1360px) and (max-width: 1559px) {
   .topbar-global-search {
     width: 280px !important;
     min-width: 0 !important;
@@ -10873,11 +10873,22 @@ a:hover > .three-d-icon,
   }
 
   .category-visual-grid {
-    grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)) !important;
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    gap: 0.55rem !important;
+  }
+
+  .category-visual-card {
+    padding: 0.68rem 0.35rem !important;
+  }
+
+  .category-visual-grid.reports-category-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.85rem !important;
   }
 
   .prompt-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.85rem !important;
   }
 
   .quick-tools-strip {
@@ -10885,8 +10896,8 @@ a:hover > .three-d-icon,
   }
 }
 
-/* Large Screens (>= 1500px): All 5 Stats & 7 Categories Fit Cleanly in 1 Row */
-@media (min-width: 1500px) {
+/* Large Screens (>= 1560px): All 5 Stats, 7 Categories & 4-5 Card Columns Fit Cleanly */
+@media (min-width: 1560px) {
   .stat-grid.stat-grid-5 {
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
   }
@@ -10906,6 +10917,16 @@ a:hover > .three-d-icon,
     grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
   }
 
+  .category-visual-grid.reports-category-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+
+  .prompt-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (min-width: 1840px) {
   .prompt-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
   }
@@ -12203,12 +12224,12 @@ a:hover > .three-d-icon,
 .kimi-toggle-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.42rem;
-  padding: 0.42rem 0.8rem;
+  gap: 0.36rem;
+  padding: 0.36rem 0.64rem;
   border-radius: 999px;
   background: linear-gradient(150deg, #FFFFFF 0%, #F3F8F2 100%);
   border: 1.5px solid #CFE3CF;
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: #3E5246;
   cursor: pointer;
@@ -12975,6 +12996,375 @@ a:hover > .three-d-icon,
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* ==========================================================================
+   SYSTEM-WIDE UI ORGANIZATION POLISH (PC & MOBILE)
+   ========================================================================== */
+.topbar h1 {
+  font-size: clamp(1.32rem, 2.1vw, 1.75rem);
+  text-wrap: balance;
+}
+
+.ai-suite-banner-text h2 {
+  text-wrap: balance;
+}
+
+.storage-title-inline {
+  min-width: 0;
+}
+
+.storage-title-inline span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Balanced Prompt Cards across rows (PC Grid View) */
+.prompt-grid:not(.list-view) .prompt-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.prompt-grid:not(.list-view) .prompt-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  padding: 0.65rem 0.75rem 0.75rem;
+  gap: 0.34rem;
+}
+
+.prompt-grid:not(.list-view) .card-heading-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  min-height: 26px;
+  margin-bottom: 0.1rem;
+}
+
+.prompt-grid:not(.list-view) .card-badges-left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.prompt-grid:not(.list-view) .move-menu-anchor {
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.prompt-grid:not(.list-view) .folder-chip-btn {
+  min-width: 0;
+  max-width: 108px;
+}
+
+.prompt-grid:not(.list-view) .folder-chip-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+.prompt-grid:not(.list-view) .card-badges-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.prompt-grid:not(.list-view) .card-title {
+  min-height: 2.52em;
+  line-height: 1.26;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.prompt-grid:not(.list-view) .prompt-excerpt {
+  min-height: 2.68em;
+}
+
+.prompt-grid:not(.list-view) .card-footer-row {
+  margin-top: auto;
+  padding-top: 0.3rem;
+}
+
+.prompt-grid:not(.list-view) .card-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+.prompt-grid:not(.list-view) .card-actions .action-btn:not(.copy-action-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.24rem 0.3rem !important;
+}
+
+/* Settings OWNER PROFILE Stats: Crisp 4-Col Desktop / 2x2 Mobile */
+.profile-stats-row {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 0.75rem !important;
+  margin-bottom: 1.25rem !important;
+}
+
+.profile-stat-item {
+  min-width: 0;
+  padding: 0.8rem 0.95rem !important;
+}
+
+/* Savings Top 2 Columns: Match Heights Cleanly & Prevent Text Cramping */
+.savings-top-grid {
+  align-items: stretch !important;
+}
+
+.savings-right-col {
+  height: 100%;
+}
+
+.savings-history-card {
+  flex: 1 1 auto;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.savings-empty {
+  margin: auto 0;
+}
+
+.savings-hero-label .eyebrow {
+  white-space: nowrap;
+}
+
+.savings-stat strong {
+  font-size: clamp(0.86rem, 1.15vw, 1.02rem) !important;
+  white-space: nowrap;
+}
+
+/* JongJang AI Studio Desktop Cleanliness */
+.kimi-hero-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.kimi-quick-chips-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.42rem;
+}
+
+.kimi-quick-chip {
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jongjang-msg-metrics {
+  white-space: nowrap;
+  font-size: 0.68rem;
+  color: #5C7064;
+}
+
+@media (max-width: 1023px) {
+  .category-visual-grid.reports-category-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Mobile Unified UI Organization (< 768px) */
+@media (max-width: 767px) {
+  .profile-stats-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.55rem !important;
+  }
+
+  .category-visual-grid.reports-category-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    display: grid !important;
+    overflow: visible !important;
+  }
+
+  .category-visual-grid.reports-category-grid .category-visual-card {
+    flex: initial !important;
+    width: 100% !important;
+  }
+
+  /* Soft Edge Fade on Horizontal Swipe Strips */
+  .filter-and-widgets-row .quick-filter-bar,
+  .popular-tags-row,
+  .category-visual-grid:not(.reports-category-grid) {
+    padding-right: 1.5rem !important;
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  }
+
+  /* 5th StatCard clean balanced pill strip */
+  .stat-grid.stat-grid-5 .stat-card:nth-child(5) {
+    justify-content: space-between !important;
+    padding: 0.6rem 0.9rem !important;
+  }
+
+  /* Prompt Card equal 3-col bottom bar & readable tags */
+  .prompt-grid:not(.list-view) .card-heading-row {
+    flex-wrap: nowrap !important;
+  }
+
+  .prompt-grid:not(.list-view) .card-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.2rem !important;
+  }
+
+  .prompt-grid:not(.list-view) .card-actions .action-btn:not(.copy-action-btn) {
+    height: auto !important;
+    min-height: 36px !important;
+    gap: 0.12rem !important;
+    padding: 0.22rem 0.12rem !important;
+    font-size: 0.64rem !important;
+    letter-spacing: -0.01em;
+  }
+
+  .prompt-grid:not(.list-view) .card-actions .action-btn:not(.copy-action-btn) .three-d-icon {
+    width: 13px !important;
+    height: 13px !important;
+  }
+
+  /* JongJang AI Studio Clean Compact Mobile Header + Swipeable Pills & Chips */
+  .kimi-hero-card {
+    padding: 0.85rem !important;
+    gap: 0.72rem !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  .kimi-hero-left {
+    flex: none !important;
+    width: 100% !important;
+    align-items: center !important;
+    gap: 0.72rem !important;
+  }
+
+  .jongjang-hero-avatar-wrap .kimi-mascot-icon {
+    width: 54px !important;
+    height: 54px !important;
+  }
+
+  .jongjang-hero-emotion-badge {
+    font-size: 0.6rem !important;
+    padding: 0.1rem 0.42rem !important;
+  }
+
+  .kimi-badge-row {
+    gap: 0.28rem !important;
+  }
+
+  .kimi-aws-pill,
+  .kimi-conn-pill {
+    font-size: 0.62rem !important;
+    padding: 0.12rem 0.44rem !important;
+  }
+
+  .kimi-hero-left h2 {
+    font-size: 1.06rem !important;
+    margin: 0.18rem 0 0.14rem !important;
+  }
+
+  .kimi-hero-left p {
+    font-size: 0.73rem !important;
+    line-height: 1.35 !important;
+  }
+
+  .kimi-hero-actions {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.42rem !important;
+  }
+
+  .kimi-hero-actions .kimi-model-select {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+  }
+
+  .kimi-hero-actions .kimi-top-btn {
+    justify-content: center !important;
+    width: 100% !important;
+    padding: 0.38rem 0.55rem !important;
+    font-size: 0.73rem !important;
+  }
+
+  .kimi-hero-actions .kimi-top-btn.danger {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* Compact Single-Row Horizontal Swipe Toggles (Saves >160px on phone!) */
+  .kimi-controls-bar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+    gap: 0.42rem !important;
+    padding: 0.1rem 1.25rem 0.25rem 0.1rem !important;
+    -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+  }
+
+  .kimi-controls-bar::-webkit-scrollbar,
+  .kimi-quick-chips-row::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  .kimi-toggle-pill {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    padding: 0.38rem 0.68rem !important;
+    font-size: 0.72rem !important;
+  }
+
+  /* Single-Row Horizontal Swipe Quick Prompt Chips in Composer */
+  .kimi-quick-chips-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+    gap: 0.38rem !important;
+    padding-right: 1.25rem !important;
+    -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+  }
+
+  .kimi-quick-chip {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    padding: 0.36rem 0.68rem !important;
+    font-size: 0.72rem !important;
+  }
+
+  .kimi-msg-meta {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0.22rem !important;
+  }
+
+  .jongjang-msg-metrics {
+    font-size: 0.64rem !important;
+    white-space: normal !important;
+  }
+}
+
 
 
 

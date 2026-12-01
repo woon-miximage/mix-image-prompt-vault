@@ -1175,8 +1175,8 @@ const Sidebar = memo(function Sidebar({
           <div className="sidebar-storage-card">
             <div className="storage-card-header">
               <span className="storage-title-inline">
-                <ThreeDIcon name="55_ai-google-drive" size={22} />
-                <span>พื้นที่เก็บข้อมูล (Google Drive)</span>
+                <ThreeDIcon name="55_ai-google-drive" size={20} />
+                <span>Drive Vault</span>
               </span>
               <button
                 type="button"
@@ -1921,21 +1921,23 @@ const PromptCard = memo(function PromptCard({
             </button>
             <button
               type="button"
-              className="action-btn icon-only-btn"
+              className="action-btn edit-action-btn"
               onClick={(e) => { e.stopPropagation(); onEdit(item) }}
               aria-label="แก้ไข"
               title="แก้ไข"
             >
-              <ThreeDIcon name="19_action-edit-prompt" size={18} />
+              <ThreeDIcon name="19_action-edit-prompt" size={16} />
+              <span>แก้</span>
             </button>
             <button
               type="button"
-              className="action-btn icon-only-btn danger-action"
+              className="action-btn danger-action"
               onClick={(e) => { e.stopPropagation(); onDelete(item) }}
               aria-label="ลบ"
               title="ลบ"
             >
-              <ThreeDIcon name="21_action-delete" size={18} />
+              <ThreeDIcon name="21_action-delete" size={16} />
+              <span>ลบ</span>
             </button>
           </div>
         </div>
@@ -5713,6 +5715,15 @@ function App() {
     }
   }, [toast])
 
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth >= 768) setIsMobileMenuOpen(false)
+      if (window.innerWidth >= 1024) setIsRightDrawerOpen(false)
+    }
+    window.addEventListener('resize', onResize, { passive: true })
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
   // รวมโฟลเดอร์ที่สร้างไว้ กับโฟลเดอร์ที่ติดมากับรายการพรอมต์ โดย "แยกตามห้อง (หมวดหมู่)" ไม่ให้ปนกัน
   // คีย์ของโฟลเดอร์ = หมวดหมู่ + ชื่อ ดังนั้นชื่อเดียวกันในคนละห้องจะเป็นคนละโฟลเดอร์
   const allFolders = useMemo(() => {
@@ -6465,32 +6476,34 @@ function App() {
             </div>
           </div>
 
-          <div className="mobile-search-wrap">
-            <label className="mobile-global-search">
-              <ThreeDIcon name="05_search" size={20} eager fallback="search" />
-              <input
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value)
-                  if (page !== 'home' && page !== 'prompts' && page !== 'notes') {
-                    setPage('prompts')
-                    setActiveMenu('prompts')
-                  }
-                }}
-                placeholder="ค้นหาพรอมต์, หมวดหมู่, แท็ก..."
-              />
-              {query && (
-                <button
-                  type="button"
-                  className="clear-search-btn"
-                  onClick={() => setQuery('')}
-                  aria-label="ล้างคำค้นหา"
-                >
-                  <Icon name="close" />
-                </button>
-              )}
-            </label>
-          </div>
+          {page !== 'kimi' && (
+            <div className="mobile-search-wrap">
+              <label className="mobile-global-search">
+                <ThreeDIcon name="05_search" size={20} eager fallback="search" />
+                <input
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value)
+                    if (page !== 'home' && page !== 'prompts' && page !== 'notes') {
+                      setPage('prompts')
+                      setActiveMenu('prompts')
+                    }
+                  }}
+                  placeholder="ค้นหาพรอมต์, หมวดหมู่, แท็ก..."
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="clear-search-btn"
+                    onClick={() => setQuery('')}
+                    aria-label="ล้างคำค้นหา"
+                  >
+                    <Icon name="close" />
+                  </button>
+                )}
+              </label>
+            </div>
+          )}
         </header>
 
         <main className="main-content" ref={mainContentRef}>
@@ -6505,13 +6518,19 @@ function App() {
                   : page === 'savings'
                   ? 'เงินออม & บัญชีเสมือน'
                   : page === 'kimi'
-                  ? 'จ๋องแจ๋ง AI — แกะพรอมต์ วิเคราะห์ภาพ & แต่งเพลง Suno v6'
+                  ? 'จ๋องแจ๋ง AI Studio'
                   : page === 'ai-tools'
                   ? 'เครื่องมือ AI สร้างสรรค์'
                   : page === 'reports'
                   ? 'รายงานและสถิติคลังพรอมต์'
                   : page === 'profile'
                   ? 'ตั้งค่าและโปรไฟล์'
+                  : activeMenu === 'favorites'
+                  ? 'รายการโปรด'
+                  : activeMenu === 'projects'
+                  ? 'โปรเจกต์ & โฟลเดอร์'
+                  : activeMenu === 'categories'
+                  ? 'หมวดหมู่ทั้งหมด'
                   : 'คลังพรอมต์ทั้งหมด'}
               </h1>
               <p className="topbar-subtitle">คลังพรอมต์สร้างสรรค์ • ภาพ • เสียง • วิดีโอ • คอนเทนต์</p>
@@ -6710,66 +6729,69 @@ function App() {
               </section>
             )}
 
-            {/* 2. Dashboard 5 Summary Stat Cards */}
-            <section className="stat-grid stat-grid-5">
-              <StatCard
-                icon="prompt"
-                icon3d="02_prompt-library"
-                label="พรอมต์ทั้งหมด"
-                value={items.length}
-                tone="purple"
-                onClick={() => { setPage('prompts'); setActiveMenu('prompts'); setCategoryFilter('all'); setFolderFilter('all'); setQuickFilter('all') }}
-                active={page === 'prompts' && quickFilter === 'all' && folderFilter === 'all' && categoryFilter === 'all'}
-              />
-              <StatCard
-                icon="tag"
-                icon3d="06_tags"
-                label="หมวดหมู่"
-                value={categories.length - 1}
-                tone="blue"
-                onClick={() => categorySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                active={categoryFilter !== 'all'}
-              />
-              <StatCard
-                icon="folder"
-                icon3d="04_collections"
-                label="โปรเจกต์"
-                value={allFolders.length}
-                tone="green"
-                onClick={() => folderSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                active={folderFilter !== 'all'}
-              />
-              <StatCard
-                icon="heart"
-                icon3d="03_favorites"
-                label="รายการโปรด"
-                value={favoritesCount}
-                tone="orange"
-                onClick={() => { setQuickFilter(quickFilter === 'favorite' ? 'all' : 'favorite'); setActiveMenu('favorites') }}
-                active={quickFilter === 'favorite'}
-              />
-              <StatCard
-                icon="trending-up"
-                icon3d="08_analytics"
-                label="มีโน้ต / เทคนิค"
-                value={`${notesCount} รายการ`}
-                tone="cyan"
-                onClick={() => { setPage('notes'); setActiveMenu('notes'); setQuickFilter('hasNote') }}
-                active={page === 'notes' || quickFilter === 'hasNote'}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  setDragOverCategory('note')
-                }}
-                onDragLeave={() => {
-                  if (dragOverCategory === 'note') setDragOverCategory(null)
-                }}
-                onDrop={(e) => handleCategoryDrop(e, 'note')}
-                isDropActive={dragOverCategory === 'note'}
-              />
-            </section>
+            {/* 2. Dashboard 5 Summary Stat Cards (แสดงเฉพาะหน้าหลักเพื่อไม่ให้หน้าคลัง/หมวดหมู่ยาวเกินไป) */}
+            {page === 'home' && (
+              <section className="stat-grid stat-grid-5">
+                <StatCard
+                  icon="prompt"
+                  icon3d="02_prompt-library"
+                  label="พรอมต์ทั้งหมด"
+                  value={items.length}
+                  tone="purple"
+                  onClick={() => { setPage('prompts'); setActiveMenu('prompts'); setCategoryFilter('all'); setFolderFilter('all'); setQuickFilter('all') }}
+                  active={page === 'prompts' && quickFilter === 'all' && folderFilter === 'all' && categoryFilter === 'all'}
+                />
+                <StatCard
+                  icon="tag"
+                  icon3d="06_tags"
+                  label="หมวดหมู่"
+                  value={categories.length - 1}
+                  tone="blue"
+                  onClick={() => categorySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  active={categoryFilter !== 'all'}
+                />
+                <StatCard
+                  icon="folder"
+                  icon3d="04_collections"
+                  label="โปรเจกต์"
+                  value={allFolders.length}
+                  tone="green"
+                  onClick={() => folderSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  active={folderFilter !== 'all'}
+                />
+                <StatCard
+                  icon="heart"
+                  icon3d="03_favorites"
+                  label="รายการโปรด"
+                  value={favoritesCount}
+                  tone="orange"
+                  onClick={() => { setQuickFilter(quickFilter === 'favorite' ? 'all' : 'favorite'); setActiveMenu('favorites') }}
+                  active={quickFilter === 'favorite'}
+                />
+                <StatCard
+                  icon="trending-up"
+                  icon3d="08_analytics"
+                  label="มีโน้ต / เทคนิค"
+                  value={`${notesCount} รายการ`}
+                  tone="cyan"
+                  onClick={() => { setPage('notes'); setActiveMenu('notes'); setQuickFilter('hasNote') }}
+                  active={page === 'notes' || quickFilter === 'hasNote'}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setDragOverCategory('note')
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverCategory === 'note') setDragOverCategory(null)
+                  }}
+                  onDrop={(e) => handleCategoryDrop(e, 'note')}
+                  isDropActive={dragOverCategory === 'note'}
+                />
+              </section>
+            )}
 
-            {/* 3. หมวดหมู่ยอดนิยม (Popular Categories Visual Cards) */}
-            <section className="section-block" ref={categorySectionRef}>
+            {/* 3. หมวดหมู่ยอดนิยม (แสดงหน้าหลัก หรือเมื่อเลือกเมนูหมวดหมู่) */}
+            {(page === 'home' || activeMenu === 'categories') && (
+              <section className="section-block" ref={categorySectionRef}>
               <div className="section-heading">
                 <h2>
                   <ThreeDIcon name="37_workspace-collection" size={30} fallback="prompt" />
@@ -6848,8 +6870,10 @@ function App() {
                 })}
               </div>
             </section>
+            )}
 
-            {/* 4. แท็กยอดนิยม (Popular Tags Row) */}
+            {/* 4. แท็กยอดนิยม (แสดงหน้าหลัก หรือเมื่อเลือกหมวดหมู่/กำลังค้นหา) */}
+            {(page === 'home' || activeMenu === 'categories' || Boolean(query.trim())) && (
             <section className="section-block tags-section-block">
               <div className="section-heading">
                 <h2>
@@ -6878,8 +6902,10 @@ function App() {
                 })}
               </div>
             </section>
+            )}
 
-            {/* 5. โฟลเดอร์จัดกลุ่ม / โปรเจกต์ (Folder Management Bar) */}
+            {/* 5. โฟลเดอร์จัดกลุ่ม / โปรเจกต์ (ซ่อนตอนเข้าดูรายการโปรดโดยตรงเพื่อให้ถึงการ์ดไว) */}
+            {(page === 'home' || activeMenu !== 'favorites') && (
             <section className="section-block folder-section-block" ref={folderSectionRef}>
               <div className="section-heading folder-section-heading">
                 <div>
@@ -7058,6 +7084,7 @@ function App() {
                 )}
               </div>
             </section>
+            )}
 
             {/* 6. Prompt Gallery Section (พร้อมสลับ Grid/List View และตัวเรียงลำดับ) */}
             <section className="section-block" ref={gallerySectionRef}>
@@ -7518,7 +7545,7 @@ function App() {
                 <StatCard icon="heart" icon3d="03_favorites" label="รายการโปรด" value={favoritesCount} tone="orange" onClick={() => handleSelectMenu('favorites')} />
                 <StatCard icon="image" icon3d="36_workspace-image" label="มีภาพตัวอย่าง" value={imagesCount} tone="cyan" onClick={() => { setPage('prompts'); setQuickFilter('hasImage') }} />
               </div>
-              <div className="category-visual-grid" style={{ marginTop: '1.25rem' }}>
+              <div className="category-visual-grid reports-category-grid" style={{ marginTop: '1.25rem' }}>
                 {categories.filter((c) => c.id !== 'all').map((cat) => {
                   const count = items.filter((it) => it.category === cat.id).length
                   return (
