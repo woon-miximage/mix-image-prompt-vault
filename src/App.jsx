@@ -1053,7 +1053,7 @@ const Sidebar = memo(function Sidebar({
     { id: 'favorites', label: 'รายการโปรด', icon: 'heart', icon3d: '03_favorites', count: favoritesCount },
     { id: 'notes', label: 'โน้ตส่วนตัว', icon: 'note', icon3d: '14_category-writing', count: notesCount },
     { id: 'savings', label: 'เงินออม / บัญชี', icon: 'wallet', icon3d: '38_finance-wallet', count: null },
-    { id: 'kimi', label: 'Kimi Vision AI', icon: 'sparkles', icon3d: '51_ai-chat', count: null },
+    { id: 'kimi', label: 'จ๋องแจ๋ง AI', icon: 'sparkles', icon3d: '51_ai-chat', count: null },
     { id: 'ai-tools', label: 'เครื่องมือ AI', icon: 'wrench', icon3d: '53_ai-studio', count: null },
     { id: 'reports', label: 'รายงาน', icon: 'chart', icon3d: '08_analytics', count: null },
     { id: 'profile', label: 'ตั้งค่า', icon: 'settings', icon3d: '09_settings', count: null },
@@ -1384,7 +1384,7 @@ const RightSidebar = memo(function RightSidebar({
                 }}
               >
                 <ThreeDIcon name="51_ai-chat" size={26} />
-                <span>Kimi แกะพรอมต์</span>
+                <span>จ๋องแจ๋ง AI</span>
               </button>
               <a href="https://miximageai.online/" target="_blank" rel="noopener noreferrer" className="right-ai-tile">
                 <ThreeDIcon name="48_ai-image" size={26} />
@@ -1392,7 +1392,7 @@ const RightSidebar = memo(function RightSidebar({
               </a>
               <a href="https://mix-music.netlify.app/" target="_blank" rel="noopener noreferrer" className="right-ai-tile">
                 <ThreeDIcon name="49_ai-music" size={26} />
-                <span>SunoAI v5</span>
+                <span>Suno AI v6</span>
               </a>
               <a href="https://miximage-lyric.netlify.app/" target="_blank" rel="noopener noreferrer" className="right-ai-tile">
                 <ThreeDIcon name="52_ai-writing" size={26} />
@@ -6505,7 +6505,7 @@ function App() {
                   : page === 'savings'
                   ? 'เงินออม & บัญชีเสมือน'
                   : page === 'kimi'
-                  ? 'Kimi AI วิเคราะห์ภาพ & แตกพรอมต์'
+                  ? 'จ๋องแจ๋ง AI — แกะพรอมต์ วิเคราะห์ภาพ & แต่งเพลง Suno v6'
                   : page === 'ai-tools'
                   ? 'เครื่องมือ AI สร้างสรรค์'
                   : page === 'reports'
@@ -6693,7 +6693,7 @@ function App() {
                       onClick={() => handleSelectMenu('kimi')}
                     >
                       <ThreeDIcon name="51_ai-chat" size={22} eager />
-                      <span>Kimi แกะพรอมต์จากภาพ</span>
+                      <span>จ๋องแจ๋ง แกะพรอมต์ & แต่งเพลง</span>
                     </button>
                     <HeroClockBadge />
                   </div>
@@ -7421,14 +7421,14 @@ function App() {
                 <div className="ai-suite-banner-text">
                   <span className="eyebrow">MIX-IMAGE AI CREATIVE SUITE</span>
                   <h2>ศูนย์รวมเครื่องมือ AI สร้างสรรค์งานภาพ เสียง วิดีโอ และโค้ด</h2>
-                  <p>เชื่อมต่อตรงสู่ระบบสร้างภาพ เสียงดนตรี SunoAI v5, Kimi K3.1 วิเคราะห์ภาพ และคลังข้อมูล Cloud</p>
+                  <p>เชื่อมต่อตรงสู่ จ๋องแจ๋ง AI (Kimi K3.1), Suno v6, ระบบสร้างภาพ/วิดีโอ และคลังข้อมูล Cloud</p>
                   <button
                     type="button"
                     className="primary-button kimi-banner-launch-btn"
                     onClick={() => handleSelectMenu('kimi')}
                   >
                     <ThreeDIcon name="51_ai-chat" size={20} />
-                    <span>เปิดแชท Kimi Vision วิเคราะห์ภาพ → แตกพรอมต์</span>
+                    <span>เปิดแชท จ๋องแจ๋ง AI (วิเคราะห์ภาพ • แต่งเพลง Suno v6)</span>
                   </button>
                 </div>
                 <ThreeDIcon name="84_mascot-working" size={120} eager />
@@ -7437,7 +7437,7 @@ function App() {
               <div className="ai-suite-grid">
                 {[
                   { id: '48_ai-image', title: 'AI สร้างภาพ (Image Gen)', sub: 'GPT Image 2.5 / Adobe Firefly', url: 'https://miximageai.online/' },
-                  { id: '49_ai-music', title: 'AI สร้างเพลง (Music Gen)', sub: 'SunoAI v5 / แต่งทำนองและเนื้อร้อง', url: 'https://mix-music.netlify.app/' },
+                  { id: '49_ai-music', title: 'AI สร้างเพลง (Music Gen)', sub: 'Suno AI v6 / แต่งทำนองและเนื้อร้อง', url: 'https://mix-music.netlify.app/' },
                   { id: '50_ai-video', title: 'AI วิดีโอ (Video Studio)', sub: 'Flow / Omi / ตัดต่อคลิปอัตโนมัติ', url: 'https://www.canva.com/' },
                   { id: '56_ai-microphone', title: 'AI เสียงพากย์ (Voice Synth)', sub: 'สังเคราะห์เสียงพูดและแคปชัน', url: 'https://mix-captions.netlify.app/' },
                   { id: '52_ai-writing', title: 'AI เขียนสคริปต์ (Copywriting)', sub: 'ร่างเนื้อเพลง บทความ และสคริปต์', url: 'https://miximage-lyric.netlify.app/' },

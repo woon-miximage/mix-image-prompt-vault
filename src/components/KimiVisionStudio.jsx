@@ -1,5 +1,16 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { fileToLocalPreview } from '../lib/repository'
+import {
+  DEFAULT_PERSONA_MODULES,
+  HAS_CUSTOM_EMOTION_SPRITES,
+  JONGJANG_EMOTIONS,
+} from '../data/defaultPersonaDb'
+import {
+  fileToLocalPreview,
+  loadCloudPersonaModules,
+  readLocalPersonaModules,
+  saveCloudPersonaModule,
+  writeLocalPersonaModules,
+} from '../lib/repository'
 
 const DEFAULT_KIMI_ENDPOINT = 'https://sld2fhpm6ejz4jhz4xfsvjdb3y0xszyn.lambda-url.ap-southeast-2.on.aws/'
 const STORAGE_ENDPOINT_KEY = 'mix_kimi_endpoint_v1'
@@ -9,8 +20,8 @@ const STORAGE_PERSONA_KEY = 'mix_kimi_persona_v1'
 const STORAGE_CHAT_KEY = 'mix_kimi_chat_history_v1'
 
 const KIMI_MODELS = [
-  { id: 'global.moonshotai.kimi-k3.1', label: 'Kimi K3.1 (Vision + Reasoning)' },
-  { id: 'global.moonshotai.kimi-k3', label: 'Kimi K3 (1M Context)' },
+  { id: 'global.moonshotai.kimi-k3.1', label: 'จ๋องแจ๋ง • Kimi K3.1 (Vision + Reasoning)' },
+  { id: 'global.moonshotai.kimi-k3', label: 'จ๋องแจ๋ง • Kimi K3 (1M Context)' },
 ]
 
 const QUICK_PROMPTS = [
@@ -22,23 +33,91 @@ const QUICK_PROMPTS = [
   },
   {
     id: 'portrait-id',
-    label: '🪪 แกะสไตล์แต่งชุด / รีทัช',
+    label: '🪪 แกะสไตล์แต่งชุด / ล็อคหน้า',
     mode: 'analyze_image',
-    text: 'ช่วยแกะสไตล์เสื้อผ้า แสงสตูดิโอ ฉากหลัง และองค์ประกอบจากภาพนี้เพื่อทำเป็นพรอมต์เปลี่ยนชุดหรือรีทัชภาพบุคคล โดยรักษาความเป็นธรรมชาติและความคมชัดระดับ 8K',
+    text: 'ช่วยแกะสไตล์เสื้อผ้า แสงสตูดิโอ ฉากหลัง และองค์ประกอบจากภาพนี้เพื่อทำเป็นพรอมต์เปลี่ยนชุดหรือรีทัชภาพบุคคล โดยรักษาเอกลักษณ์ใบหน้า โครงหน้า และสัดส่วนเดิมอย่างเคร่งครัด',
+  },
+  {
+    id: 'suno-song',
+    label: '🎵 แต่งเพลง Suno v6 + คำอ่านไทย',
+    mode: 'suno',
+    text: 'ช่วยออกแบบเพลง Suno v6 ตามกฎ 7-Layer, Variety = Off และ R-01–R-22 โดยวาง Intent Card สั้น ๆ แล้วสร้าง Style Prompt (ภาษาอังกฤษ), Exclude Styles (คำนามโดด), Sliders และเนื้อร้องไทย 2 ชุด (ฉบับเผยแพร่ + ฉบับสะกดตามเสียงให้ AI ร้องไม่เพี้ยน)',
+  },
+  {
+    id: 'suno-fusion',
+    label: '🔥 สูตร Fusion 4 ชั้น / 13 แนวไทย',
+    mode: 'suno',
+    text: 'ช่วยออกแบบสูตร Multi-Style Fusion 4 ชั้นเสียง (Rhythm Anchor + Lead Timbre + Harmony/Texture + Vocal/Mix) สำหรับ Suno v6 โดยระบุ BPM, คีย์/โหมด, Exclude Styles และโครงสร้างท่อนเพลงให้พร้อมกด Generate',
   },
   {
     id: 'refine-cine',
     label: '🎬 ปรับเป็นโทน Cinematic',
     mode: 'chat',
-    text: 'ช่วยนำพรอมต์ล่าสุดที่เราคุยกันมาปรับโทนแสง สี และมุมกล้องให้ดูหรูหราแบบ Cinematic Editorial พร้อมอัปเดตพรอมต์ให้ใหม่หน่อย',
+    text: 'ช่วยนำพรอมต์ล่าสุดที่เราคุยกันมาปรับโทนแสง สี และมุมกล้องให้ดูสมจริงแบบ Cinematic Editorial พร้อมอัปเดตพรอมต์ให้ใหม่ 1 ชุดที่ดีที่สุด',
   },
   {
     id: 'tech-note',
     label: '📝 สรุปเทคนิคลงโน้ต',
     mode: 'chat',
-    text: 'ช่วยสรุปเทคนิคการจัดแสง เลนส์ มุมกล้อง และคีย์เวิร์ดสำคัญจากงานนี้เป็นโน้ตเทคนิคภาษาไทยแบบอ่านง่าย พร้อมจัดให้อยู่ในหมวด note',
+    text: 'ช่วยสรุปเทคนิคสำคัญ โครงสร้าง คำสั่ง และสิ่งที่ควรระวังจากงานนี้เป็นโน้ตภาษาไทยอ่านง่าย พร้อมจัดให้อยู่ในหมวด note',
   },
 ]
+
+const EMOTION_MAP = new Map(JONGJANG_EMOTIONS.map((e) => [e.id, e]))
+
+function getEmotionMeta(emotionId) {
+  return EMOTION_MAP.get(emotionId) || EMOTION_MAP.get('idle')
+}
+
+function EmotionAvatar({ emotionId = 'idle', size = 36, className = '' }) {
+  const meta = getEmotionMeta(emotionId)
+  const fallbackSrc = `./icons/mascot/${meta.fallbackIcon}.png`
+  const preferredSrc = HAS_CUSTOM_EMOTION_SPRITES
+    ? `./icons/mascot/emotions/${meta.num}_${meta.id}.png`
+    : fallbackSrc
+  const [src, setSrc] = useState(preferredSrc)
+
+  useEffect(() => {
+    setSrc(
+      HAS_CUSTOM_EMOTION_SPRITES
+        ? `./icons/mascot/emotions/${meta.num}_${meta.id}.png`
+        : `./icons/mascot/${meta.fallbackIcon}.png`
+    )
+  }, [meta.num, meta.id, meta.fallbackIcon])
+
+  return (
+    <img
+      src={src}
+      alt={`จ๋องแจ๋ง (${meta.label})`}
+      width={size}
+      height={size}
+      loading="lazy"
+      className={`jongjang-emotion-img ${className}`.trim()}
+      onError={() => {
+        if (src !== fallbackSrc) {
+          setSrc(fallbackSrc)
+        }
+      }}
+    />
+  )
+}
+
+function renderFormattedText(text = '') {
+  const parts = String(text || '').split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g)
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code key={i} className="jongjang-inline-code">
+          {part.slice(1, -1)}
+        </code>
+      )
+    }
+    return part
+  })
+}
 
 function readStorage(key, fallback = '') {
   try {
@@ -72,7 +151,6 @@ function saveChatSafely(messages) {
   try {
     localStorage.setItem(STORAGE_CHAT_KEY, JSON.stringify(sliced))
   } catch {
-    // Strip heavy base64 images from older messages if localStorage quota is tight
     const compact = sliced.map((m, idx) =>
       idx < sliced.length - 4 && m.images?.length
         ? { ...m, images: m.images.map((im) => ({ format: im.format, stripped: true })) }
@@ -102,6 +180,19 @@ function dataUrlToPayloadImage(dataUrl, fallbackMime = 'image/jpeg') {
   }
 }
 
+function formatBytes(bytes) {
+  if (!bytes) return '0 B'
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+function detectMusicIntentClient(text = '') {
+  return /suno|v6|เพลง|เนื้อเพลง|ทำนอง|บีต|คอร์ด|วรรณยุกต์|ร้อง|ดนตรี|หมอลำ|ลูกทุ่ง|แร็ป|ฮิปฮอป|fusion|bpm|lufs|lyrics|soul gate|สไตล์เพลง/i.test(
+    text
+  )
+}
+
 export const KimiVisionStudio = memo(function KimiVisionStudio({
   items = [],
   categories = [],
@@ -122,19 +213,34 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   )
   const [showPasscode, setShowPasscode] = useState(false)
   const [modelId, setModelId] = useState(() => readStorage(STORAGE_MODEL_KEY, KIMI_MODELS[0].id))
+
+  // Extra quick note (legacy single box kept alongside 5-module Firestore DB)
   const [personaBrief, setPersonaBrief] = useState(() => readStorage(STORAGE_PERSONA_KEY, ''))
-  const [usePersona, setUsePersona] = useState(() => Boolean(readStorage(STORAGE_PERSONA_KEY, '').trim()))
+
+  // Structured 5-Module Persona & Knowledge DB (synced with Firestore `persona_modules`)
+  const [personaModules, setPersonaModules] = useState(() =>
+    readLocalPersonaModules(DEFAULT_PERSONA_MODULES)
+  )
+  const [personaSyncStatus, setPersonaSyncStatus] = useState('syncing') // 'syncing' | 'cloud' | 'local'
+  const [personaTab, setPersonaTab] = useState('modules') // 'modules' | 'emotions'
+  const [editingModuleId, setEditingModuleId] = useState('')
+  const [editingContent, setEditingContent] = useState('')
+  const [savingModuleId, setSavingModuleId] = useState('')
+  const [manualPreview, setManualPreview] = useState(null) // { title, file, text, loading }
+
+  const [usePersonaDb, setUsePersonaDb] = useState(true)
+  const [sunoKnowledgeMode, setSunoKnowledgeMode] = useState('auto') // 'auto' | 'always' | 'off'
   const [identityLock, setIdentityLock] = useState(false)
   const [useVaultContext, setUseVaultContext] = useState(true)
 
   const [showSettings, setShowSettings] = useState(false)
   const [showPersonaDrawer, setShowPersonaDrawer] = useState(false)
-  const [healthStatus, setHealthStatus] = useState('idle') // 'idle' | 'checking' | 'ready' | 'error'
+  const [healthStatus, setHealthStatus] = useState('idle')
   const [healthNote, setHealthNote] = useState('')
 
   const [chatMessages, setChatMessages] = useState(() => readSavedChat())
   const [draftText, setDraftText] = useState('')
-  const [attachedImages, setAttachedImages] = useState([]) // [{ id, dataUrl, vaultThumb, format }]
+  const [attachedImages, setAttachedImages] = useState([])
   const [isDragOver, setIsDragOver] = useState(false)
   const [sending, setSending] = useState(false)
   const [savingId, setSavingId] = useState('')
@@ -143,6 +249,29 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
   const fileInputRef = useRef(null)
   const chatEndRef = useRef(null)
+
+  // Initial sync of 5 Persona & Suno Knowledge modules with Firestore
+  useEffect(() => {
+    let cancelled = false
+    const syncPersonaDb = async () => {
+      setPersonaSyncStatus('syncing')
+      try {
+        const cloudList = await loadCloudPersonaModules(DEFAULT_PERSONA_MODULES)
+        if (!cancelled && Array.isArray(cloudList) && cloudList.length > 0) {
+          setPersonaModules(cloudList)
+          writeLocalPersonaModules(cloudList)
+          setPersonaSyncStatus('cloud')
+        }
+      } catch (err) {
+        console.warn('Persona DB Firestore sync fallback to local:', err)
+        if (!cancelled) setPersonaSyncStatus('local')
+      }
+    }
+    syncPersonaDb()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     saveChatSafely(chatMessages)
@@ -159,6 +288,21 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [chatMessages.length, sending])
+
+  const enabledPersonaCount = useMemo(
+    () => personaModules.filter((m) => m.enabled).length,
+    [personaModules]
+  )
+
+  const heroEmotionId = useMemo(() => {
+    if (sending) return 'thinking'
+    for (let i = chatMessages.length - 1; i >= 0; i--) {
+      if (chatMessages[i]?.role === 'assistant' && chatMessages[i]?.emotion) {
+        return chatMessages[i].emotion
+      }
+    }
+    return 'greeting'
+  }, [sending, chatMessages])
 
   const vaultSummary = useMemo(() => {
     if (!useVaultContext || !items.length) return ''
@@ -207,8 +351,156 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     setPasscode(cleanCode)
     writeStorage(STORAGE_ENDPOINT_KEY, cleanUrl)
     writeStorage(STORAGE_PASSCODE_KEY, cleanCode)
-    flash?.('บันทึกการเชื่อมต่อ AWS Kimi เรียบร้อยแล้ว')
+    flash?.('บันทึกการเชื่อมต่อ จ๋องแจ๋ง (AWS Bedrock) เรียบร้อยแล้ว')
     checkHealth(cleanUrl)
+  }
+
+  const handleToggleModule = async (modId) => {
+    const updated = personaModules.map((m) =>
+      m.id === modId ? { ...m, enabled: !m.enabled, updatedAt: new Date().toISOString() } : m
+    )
+    setPersonaModules(updated)
+    writeLocalPersonaModules(updated)
+    const target = updated.find((m) => m.id === modId)
+    if (!target) return
+    try {
+      await saveCloudPersonaModule(target)
+      setPersonaSyncStatus('cloud')
+      flash?.(`${target.enabled ? 'เปิดใช้' : 'ปิด'}โมดูล "${target.title}" แล้ว`)
+    } catch {
+      setPersonaSyncStatus('local')
+      flash?.('อัปเดตในเครื่องแล้ว (รอซิงค์ Cloud)')
+    }
+  }
+
+  const handleStartEditModule = (mod) => {
+    if (editingModuleId === mod.id) {
+      setEditingModuleId('')
+      setEditingContent('')
+      return
+    }
+    setEditingModuleId(mod.id)
+    setEditingContent(mod.content || '')
+  }
+
+  const handleSaveModuleContent = async (modId) => {
+    const target = personaModules.find((m) => m.id === modId)
+    if (!target || savingModuleId) return
+    setSavingModuleId(modId)
+    const nextMod = {
+      ...target,
+      content: editingContent,
+      updatedAt: new Date().toISOString(),
+    }
+    const updated = personaModules.map((m) => (m.id === modId ? nextMod : m))
+    setPersonaModules(updated)
+    writeLocalPersonaModules(updated)
+    try {
+      await saveCloudPersonaModule(nextMod)
+      setPersonaSyncStatus('cloud')
+      flash?.(`บันทึก "${target.title}" ลงฐานข้อมูล Firebase Cloud แล้ว`)
+      setEditingModuleId('')
+    } catch (err) {
+      setPersonaSyncStatus('local')
+      flash?.(`บันทึกลงเครื่องแล้ว (Cloud Error: ${err?.message || 'offline'})`)
+    } finally {
+      setSavingModuleId('')
+    }
+  }
+
+  const handleResetModuleToDefault = async (modId) => {
+    const def = DEFAULT_PERSONA_MODULES.find((d) => d.id === modId)
+    if (!def) return
+    setSavingModuleId(modId)
+    const updated = personaModules.map((m) =>
+      m.id === modId ? { ...def, updatedAt: new Date().toISOString() } : m
+    )
+    setPersonaModules(updated)
+    writeLocalPersonaModules(updated)
+    if (editingModuleId === modId) {
+      setEditingContent(def.content)
+    }
+    try {
+      await saveCloudPersonaModule(def)
+      setPersonaSyncStatus('cloud')
+      flash?.(`รีเซ็ต "${def.title}" กลับเป็นต้นฉบับแล้ว`)
+    } catch {
+      setPersonaSyncStatus('local')
+    } finally {
+      setSavingModuleId('')
+    }
+  }
+
+  const handleDownloadMarkdown = async (mod) => {
+    if (mod.manualUrl) {
+      try {
+        const res = await fetch(mod.manualUrl)
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const text = await res.text()
+        const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = mod.manualFile || `${mod.id}.md`
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        URL.revokeObjectURL(url)
+        flash?.(`ดาวน์โหลดไฟล์คู่มือ ${mod.manualFile} เรียบร้อย`)
+        return
+      } catch {
+        // Fallback to module content below
+      }
+    }
+    const blob = new Blob([mod.content || ''], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = mod.manualFile || `${mod.id}.md`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    flash?.(`ดาวน์โหลดไฟล์ ${mod.manualFile || mod.id + '.md'} เรียบร้อย`)
+  }
+
+  const handlePreviewManual = async (mod) => {
+    setManualPreview({
+      title: mod.title,
+      file: mod.manualFile || `${mod.id}.md`,
+      text: '',
+      loading: true,
+    })
+    if (mod.manualUrl) {
+      try {
+        const res = await fetch(mod.manualUrl)
+        if (res.ok) {
+          const raw = await res.text()
+          const maxChars = 65000
+          const truncated =
+            raw.length > maxChars
+              ? `${raw.slice(0, maxChars)}\n\n... [แสดงตัวอย่าง ${maxChars.toLocaleString()} อักษรแรก จากทั้งหมด ${raw.length.toLocaleString()} อักษร — กดปุ่ม "ดาวน์โหลด .md ฉบับเต็ม" เพื่อเปิดอ่านทั้งหมด]`
+              : raw
+          setManualPreview({
+            title: mod.title,
+            file: mod.manualFile || `${mod.id}.md`,
+            text: truncated,
+            loading: false,
+            mod,
+          })
+          return
+        }
+      } catch {
+        // fallback to stored content
+      }
+    }
+    setManualPreview({
+      title: mod.title,
+      file: mod.manualFile || `${mod.id}.md`,
+      text: mod.content || '',
+      loading: false,
+      mod,
+    })
   }
 
   const handleAttachFiles = async (fileList) => {
@@ -275,17 +567,24 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     const currentImages = [...attachedImages]
 
     if (!textToSend && currentImages.length === 0) {
-      flash?.('กรุณาพิมพ์คำสั่งหรือแนบรูปภาพที่ต้องการวิเคราะห์ก่อนครับ')
+      flash?.('กรุณาพิมพ์คำสั่งหรือแนบรูปภาพให้จ๋องแจ๋งช่วยวิเคราะห์ก่อนครับ')
       return
     }
 
     if (!passcode.trim()) {
       setShowSettings(true)
-      flash?.('กรุณาใส่รหัสเชื่อมต่อ AWS Kimi (Passcode) ด้านบนก่อนส่งข้อความครับ')
+      flash?.('กรุณาใส่รหัสเชื่อมต่อ AWS (Passcode) ด้านบนก่อนส่งข้อความครับ')
       return
     }
 
-    const effectiveMode = overrideMode || (currentImages.length > 0 ? 'analyze_image' : 'chat')
+    const detectedMusic =
+      overrideMode === 'suno' ||
+      sunoKnowledgeMode === 'always' ||
+      (sunoKnowledgeMode === 'auto' && detectMusicIntentClient(textToSend))
+
+    const effectiveMode =
+      overrideMode || (currentImages.length > 0 ? 'analyze_image' : detectedMusic ? 'suno' : 'chat')
+
     const userMsg = {
       id: `u-${Date.now()}`,
       role: 'user',
@@ -320,6 +619,19 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             : undefined,
       }))
 
+      // Gather active Persona DB modules neatly separated into Core (always-on, prompt cached) and Music
+      const activeModules = usePersonaDb
+        ? personaModules
+            .filter((m) => m.enabled)
+            .map((m) => ({
+              id: m.id,
+              key: m.key,
+              title: m.title,
+              activation: m.activation,
+              content: m.content,
+            }))
+        : []
+
       const res = await fetch(endpointUrl.trim() || DEFAULT_KIMI_ENDPOINT, {
         method: 'POST',
         headers: {
@@ -330,7 +642,10 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           modelId,
           mode: effectiveMode,
           identityLock,
-          personaBrief: usePersona ? personaBrief : '',
+          usePersonaDb,
+          sunoKnowledgeMode,
+          personaModules: activeModules,
+          personaBrief: usePersonaDb ? personaBrief : '',
           vaultSummary,
           messages: payloadMessages,
         }),
@@ -348,8 +663,10 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         id: `a-${Date.now()}`,
         role: 'assistant',
         text: data.reply || 'ได้รับคำตอบเรียบร้อยแล้ว',
+        emotion: data.emotion || (detectedMusic ? 'music' : 'confident'),
         reasoning: data.reasoning || '',
         extractedPrompt: data.extractedPrompt || null,
+        sunoMeta: data.sunoMeta || null,
         modelId: data.modelId || modelId,
         usage: data.usage || null,
         latencyMs: data.metrics?.latencyMs || null,
@@ -367,7 +684,8 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           id: `err-${Date.now()}`,
           role: 'assistant',
           isError: true,
-          text: `ขออภัย เชื่อมต่อ Kimi ไม่สำเร็จ: ${errMsg}`,
+          emotion: 'apologetic',
+          text: `ขออภัย จ๋องแจ๋งเชื่อมต่อระบบไม่สำเร็จ: ${errMsg}`,
           createdAt: new Date().toISOString(),
         },
       ])
@@ -392,7 +710,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     try {
       const thumb = findLatestImageForPrompt(msgIdx)
       await onQuickSavePrompt?.({
-        title: ext.title || 'พรอมต์วิเคราะห์โดย Kimi',
+        title: ext.title || 'พรอมต์สร้างโดยจ๋องแจ๋ง',
         promptText: ext.promptText || '',
         negativePrompt: ext.negativePrompt || '',
         category: ext.category || 'main',
@@ -419,7 +737,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     if (!ext) return
     const thumb = findLatestImageForPrompt(msgIdx)
     onImportToEditor?.({
-      title: ext.title || 'พรอมต์วิเคราะห์โดย Kimi',
+      title: ext.title || 'พรอมต์สร้างโดยจ๋องแจ๋ง',
       promptText: ext.promptText || '',
       negativePrompt: ext.negativePrompt || '',
       category: ext.category || 'main',
@@ -445,21 +763,37 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     })
   }
 
+  const heroEmotion = getEmotionMeta(heroEmotionId)
+
   return (
     <section className="kimi-studio-shell">
       {/* 1. Studio Header Card */}
       <div className="kimi-hero-card">
         <div className="kimi-hero-left">
-          <ThreeDIcon name="82_mascot-thinking" size={64} eager className="kimi-mascot-icon" />
+          <div className="jongjang-hero-avatar-wrap" title={`อารมณ์ปัจจุบัน: ${heroEmotion.label}`}>
+            <EmotionAvatar emotionId={heroEmotionId} size={68} className="kimi-mascot-icon" />
+            <span className="jongjang-hero-emotion-badge">
+              {heroEmotion.emoji} {heroEmotion.label}
+            </span>
+          </div>
           <div>
             <div className="kimi-badge-row">
-              <span className="kimi-aws-pill">Amazon Bedrock • ap-southeast-2</span>
+              <span className="kimi-aws-pill">จ๋องแจ๋ง AI • Kimi K3.1 Bedrock</span>
               <span className={`kimi-conn-pill status-${healthStatus}`}>
                 {passcode ? (healthStatus === 'ready' ? 'พร้อมใช้งาน' : 'ตั้งรหัสแล้ว') : 'รอใส่รหัสเชื่อมต่อ'}
               </span>
+              <span className={`kimi-conn-pill ${personaSyncStatus === 'cloud' ? 'status-ready' : ''}`}>
+                {personaSyncStatus === 'cloud'
+                  ? `ฐานข้อมูล Persona • ${enabledPersonaCount}/5 โมดูล`
+                  : personaSyncStatus === 'syncing'
+                  ? 'กำลังซิงค์ Persona Cloud...'
+                  : `โหมดออฟไลน์ • ${enabledPersonaCount}/5 โมดูล`}
+              </span>
             </div>
-            <h2>Kimi Vision Prompt Studio</h2>
-            <p>ส่งรูปภาพ + ข้อความให้ Kimi K3.1 วิเคราะห์และแตกเป็นพรอมต์ พร้อมจดจำบริบทต่อเนื่องและบันทึกลงคลังได้ทันที</p>
+            <h2>จ๋องแจ๋ง AI Studio — MIX-IMAGE Art &amp; Audio</h2>
+            <p>
+              “มากกว่าแค่สร้างภาพ แต่เราสร้างความรู้สึก” • คู่คิดวิเคราะห์ภาพ แตกพรอมต์ ออกแบบงาน และแต่งเพลง Suno v6 พร้อม 20 ท่าทางอารมณ์
+            </p>
           </div>
         </div>
 
@@ -468,7 +802,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             className="kimi-model-select"
             value={modelId}
             onChange={(e) => setModelId(e.target.value)}
-            aria-label="เลือกโมเดล Kimi บน AWS Bedrock"
+            aria-label="เลือกโมเดลสมองของจ๋องแจ๋ง"
           >
             {KIMI_MODELS.map((m) => (
               <option key={m.id} value={m.id}>
@@ -481,10 +815,10 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             type="button"
             className={`kimi-top-btn ${showPersonaDrawer ? 'active' : ''}`}
             onClick={() => setShowPersonaDrawer((p) => !p)}
-            title="ตั้งค่าและใส่ข้อมูล Persona ประจำตัว"
+            title="จัดการฐานข้อมูล Persona & คู่มือ Suno v6 และ 20 ท่าทางอารมณ์"
           >
             <ThreeDIcon name="81_mascot-greeting" size={20} />
-            <span>Persona {personaBrief.trim() ? '✓' : ''}</span>
+            <span>ฐานข้อมูล Persona ({enabledPersonaCount}/5)</span>
           </button>
 
           <button
@@ -503,7 +837,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
               className="kimi-top-btn danger"
               onClick={() => {
                 setChatMessages([])
-                flash?.('ล้างประวัติสนทนาและเริ่มแชทใหม่แล้ว')
+                flash?.('ล้างประวัติสนทนาและเริ่มแชทใหม่กับจ๋องแจ๋งแล้ว')
               }}
               title="เริ่มแชทใหม่ (ล้างความจำรอบนี้)"
             >
@@ -514,12 +848,12 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         </div>
       </div>
 
-      {/* 2. AWS Connection & Passcode Setup Drawer (Auto-open if no passcode yet) */}
+      {/* 2. AWS Connection & Passcode Setup Drawer */}
       {(showSettings || !passcode) && (
         <form className="kimi-config-card" onSubmit={handleSaveConnection}>
           <div className="kimi-config-head">
             <div>
-              <strong>🔐 เชื่อมต่อ AWS Lambda Proxy (`mix-prompt-kimi-assistant`)</strong>
+              <strong>🔐 เชื่อมต่อ AWS Lambda Proxy สำหรับ จ๋องแจ๋ง (`mix-prompt-kimi-assistant`)</strong>
               <span>รหัสผ่านถูกตรวจสอบแบบ Hash บน AWS Lambda และเก็บเฉพาะในเบราว์เซอร์ของคุณเท่านั้น</span>
             </div>
             {healthNote && <span className={`kimi-health-msg ${healthStatus}`}>{healthNote}</span>}
@@ -527,7 +861,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
           <div className="kimi-config-grid">
             <label className="kimi-config-field">
-              <span>รหัสผ่านเชื่อมต่อ Kimi AWS (Passcode)</span>
+              <span>รหัสผ่านเชื่อมต่อจ๋องแจ๋ง AWS (Passcode)</span>
               <div className="kimi-passcode-row">
                 <input
                   type={showPasscode ? 'text' : 'password'}
@@ -561,7 +895,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           <div className="kimi-config-actions">
             <button type="submit" className="primary-button">
               <ThreeDIcon name="58_state-success" size={18} />
-              <span>บันทึก & ทดสอบการเชื่อมต่อ</span>
+              <span>บันทึก &amp; ทดสอบการเชื่อมต่อ</span>
             </button>
             {passcode && (
               <button type="button" className="secondary-button" onClick={() => setShowSettings(false)}>
@@ -572,32 +906,200 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         </form>
       )}
 
-      {/* 3. Persona Profile Drawer */}
+      {/* 3. Structured 5-Module Persona DB & 20-Emotion Expression Panel */}
       {showPersonaDrawer && (
         <div className="kimi-config-card kimi-persona-card">
           <div className="kimi-config-head">
             <div>
-              <strong>🧬 ข้อมูล Persona / คาแรกเตอร์ประจำตัวของฉัน</strong>
-              <span>วางรายละเอียดตัวตน บุคลิก สไตล์ภาพประจำตัว หรือข้อกำหนดที่ใช้บ่อย เพื่อให้ Kimi จำและนำมาผสานในทุกพรอมต์</span>
+              <strong>🧬 ฐานข้อมูล Persona, SOP, โปรไฟล์คุณมิก &amp; คู่มือ Suno v6</strong>
+              <span>
+                จัดเก็บลง Cloud Firestore (`persona_modules`) และเชื่อมเข้าฐานความรู้ของจ๋องแจ๋งบน AWS Bedrock
+              </span>
             </div>
-            <button type="button" className="secondary-button" onClick={() => setShowPersonaDrawer(false)}>
-              พับเก็บ
-            </button>
+            <div className="jongjang-persona-tabs">
+              <button
+                type="button"
+                className={`kimi-top-btn ${personaTab === 'modules' ? 'active' : ''}`}
+                onClick={() => setPersonaTab('modules')}
+              >
+                <span>📚 5 โมดูลความรู้</span>
+              </button>
+              <button
+                type="button"
+                className={`kimi-top-btn ${personaTab === 'emotions' ? 'active' : ''}`}
+                onClick={() => setPersonaTab('emotions')}
+              >
+                <span>🎭 20 ท่าทางอารมณ์</span>
+              </button>
+              <button type="button" className="secondary-button" onClick={() => setShowPersonaDrawer(false)}>
+                พับเก็บ
+              </button>
+            </div>
           </div>
-          <textarea
-            className="kimi-persona-textarea"
-            rows={4}
-            value={personaBrief}
-            onChange={(e) => {
-              setPersonaBrief(e.target.value)
-              if (e.target.value.trim() && !usePersona) setUsePersona(true)
-            }}
-            placeholder="ตัวอย่าง: ชายวัยผู้ใหญ่ บุคลิกเท่ สุขุม สวมสูทหรือแจ็คเก็ตสตรีท โทนสีเขียวเซจและดำ ชอบแสง Studio นุ่มคมชัด สัดส่วน 3:4 หรือ 1:1..."
-          />
+
+          {personaTab === 'modules' ? (
+            <>
+              <div className="jongjang-modules-grid">
+                {personaModules.map((mod) => {
+                  const isEditing = editingModuleId === mod.id
+                  return (
+                    <div key={mod.id} className={`jongjang-module-card ${mod.enabled ? 'is-enabled' : 'is-disabled'}`}>
+                      <div className="jongjang-module-top">
+                        <label className="jongjang-module-check">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(mod.enabled)}
+                            onChange={() => handleToggleModule(mod.id)}
+                          />
+                          <div>
+                            <strong>{mod.title}</strong>
+                            <div className="jongjang-module-badges">
+                              <span className="kimi-ext-pill">{mod.badge}</span>
+                              <span className="kimi-ext-pill">
+                                {mod.activation === 'always' ? '🔒 ตัวตนหลัก ใช้งานตลอด' : '🎵 โหลดเมื่อทำเพลง / Suno'}
+                              </span>
+                              <span className="kimi-ext-pill">
+                                ฉบับเต็ม {formatBytes(mod.fullSizeBytes || mod.content?.length)}
+                              </span>
+                            </div>
+                          </div>
+                        </label>
+
+                        <div className="jongjang-module-btns">
+                          <button
+                            type="button"
+                            className="kimi-mini-copy"
+                            onClick={() => handlePreviewManual(mod)}
+                            title="เปิดดูเนื้อหา .md"
+                          >
+                            📖 อ่าน .md
+                          </button>
+                          <button
+                            type="button"
+                            className="kimi-mini-copy"
+                            onClick={() => handleDownloadMarkdown(mod)}
+                            title="ดาวน์โหลดไฟล์ .md"
+                          >
+                            ⬇️ โหลด .md
+                          </button>
+                          <button
+                            type="button"
+                            className="kimi-mini-copy"
+                            onClick={() => handleStartEditModule(mod)}
+                          >
+                            {isEditing ? 'ปิดตัวแก้ไข' : '✏️ แก้ไข'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className="jongjang-module-desc">{mod.description}</p>
+
+                      {isEditing && (
+                        <div className="jongjang-module-editor">
+                          <textarea
+                            className="kimi-persona-textarea"
+                            rows={8}
+                            value={editingContent}
+                            onChange={(e) => setEditingContent(e.target.value)}
+                          />
+                          <div className="kimi-config-actions">
+                            <button
+                              type="button"
+                              className="primary-button"
+                              disabled={savingModuleId === mod.id}
+                              onClick={() => handleSaveModuleContent(mod.id)}
+                            >
+                              <span>{savingModuleId === mod.id ? 'กำลังบันทึก...' : '💾 บันทึกทับขึ้น Cloud'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary-button"
+                              onClick={() => handleResetModuleToDefault(mod.id)}
+                            >
+                              ↺ คืนค่าต้นฉบับไฟล์แนบ
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="jongjang-extra-brief">
+                <span className="jongjang-extra-label">
+                  ✏️ โน้ตเสริมเฉพาะรอบนี้ (เพิ่มต่อท้ายข้อมูลทั้ง 5 โมดูลชั่วคราว):
+                </span>
+                <textarea
+                  className="kimi-persona-textarea"
+                  rows={2}
+                  value={personaBrief}
+                  onChange={(e) => setPersonaBrief(e.target.value)}
+                  placeholder="ตัวอย่าง: วันนี้เน้นงานโปสเตอร์คอนเสิร์ตสัดส่วน 4:5 โทนเข้ม หรูหรา หรือเพลงแนว Cyber-Molam..."
+                />
+              </div>
+            </>
+          ) : (
+            <div className="jongjang-emotions-panel">
+              <div className="jongjang-emotion-notice">
+                <strong>🎭 ระบบสลับท่าทางจ๋องแจ๋ง 20 อารมณ์ (พร้อมรับไฟล์ PNG 20 ท่าทาง)</strong>
+                <p>
+                  จ๋องแจ๋งจะเลือก <code>emotionId</code> ให้ตรงกับน้ำเสียงของคำตอบแต่ละครั้งโดยอัตโนมัติ (เช่น ดีใจ, วิเคราะห์, แต่งเพลง, ทักท้วงความเสี่ยง) — หากวางไฟล์ PNG ชื่อ{' '}
+                  <code>public/icons/mascot/emotions/01_idle.png</code> ถึง <code>20_celebrate.png</code> ระบบจะแสดงรูปท่าทางทั้ง 20 แบบทันที (ตอนนี้แสดงไอคอน 3D ประจำระบบรอรับไฟล์อยู่ครับ)
+                </p>
+              </div>
+              <div className="jongjang-emotions-grid">
+                {JONGJANG_EMOTIONS.map((emo) => (
+                  <div key={emo.id} className="jongjang-emotion-card">
+                    <EmotionAvatar emotionId={emo.id} size={42} />
+                    <div>
+                      <strong>
+                        {emo.num}. {emo.emoji} {emo.label}
+                      </strong>
+                      <span>
+                        <code>{emo.num}_{emo.id}.png</code> • {emo.hint}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* 4. Memory & Extraction Mode Toggles */}
+      {/* Full Markdown Manual Viewer Modal */}
+      {manualPreview && (
+        <div className="jongjang-manual-modal-backdrop" onClick={() => setManualPreview(null)}>
+          <div className="jongjang-manual-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="jongjang-manual-head">
+              <div>
+                <strong>{manualPreview.title}</strong>
+                <span>ไฟล์: {manualPreview.file}</span>
+              </div>
+              <div className="jongjang-module-btns">
+                {manualPreview.mod && (
+                  <button
+                    type="button"
+                    className="kimi-mini-copy"
+                    onClick={() => handleDownloadMarkdown(manualPreview.mod)}
+                  >
+                    ⬇️ ดาวน์โหลด .md ฉบับเต็ม
+                  </button>
+                )}
+                <button type="button" className="kimi-mini-copy" onClick={() => setManualPreview(null)}>
+                  ✕ ปิด
+                </button>
+              </div>
+            </div>
+            <pre className="jongjang-manual-pre">
+              {manualPreview.loading ? 'กำลังโหลดไฟล์ .md...' : manualPreview.text}
+            </pre>
+          </div>
+        </div>
+      )}
+
+      {/* 4. Memory, Suno & Extraction Mode Toggles */}
       <div className="kimi-controls-bar">
         <label className={`kimi-toggle-pill ${identityLock ? 'active' : ''}`}>
           <input
@@ -608,17 +1110,32 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           <span>🔒 โหมดล็อคใบหน้า (Identity Lock)</span>
         </label>
 
-        <label className={`kimi-toggle-pill ${usePersona && personaBrief.trim() ? 'active' : ''}`}>
+        <label className={`kimi-toggle-pill ${usePersonaDb ? 'active' : ''}`}>
           <input
             type="checkbox"
-            checked={usePersona}
-            onChange={(e) => {
-              setUsePersona(e.target.checked)
-              if (e.target.checked && !personaBrief.trim()) setShowPersonaDrawer(true)
-            }}
+            checked={usePersonaDb}
+            onChange={(e) => setUsePersonaDb(e.target.checked)}
           />
-          <span>🧬 แนบข้อมูล Persona ({personaBrief.trim() ? 'พร้อมใช้' : 'ยังว่าง'})</span>
+          <span>🧬 ใช้ฐานข้อมูล Persona ({enabledPersonaCount}/5 โมดูล)</span>
         </label>
+
+        <button
+          type="button"
+          className={`kimi-toggle-pill ${sunoKnowledgeMode !== 'off' ? 'active' : ''}`}
+          onClick={() =>
+            setSunoKnowledgeMode((curr) => (curr === 'auto' ? 'always' : curr === 'always' ? 'off' : 'auto'))
+          }
+          title="สลับโหมดใช้คู่มือ Suno v6 139 หน้า & เติมวิญญาณเพลง AI"
+        >
+          <span>
+            🎵 คู่มือ Suno v6:{' '}
+            {sunoKnowledgeMode === 'auto'
+              ? 'อัตโนมัติ'
+              : sunoKnowledgeMode === 'always'
+              ? 'เปิดบังคับตลอด'
+              : 'ปิด'}
+          </span>
+        </button>
 
         <label className={`kimi-toggle-pill ${useVaultContext ? 'active' : ''}`}>
           <input
@@ -634,10 +1151,10 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
       <div className="kimi-chat-board">
         {chatMessages.length === 0 ? (
           <div className="kimi-empty-welcome">
-            <ThreeDIcon name="51_ai-chat" size={64} eager />
-            <h3>ส่งรูปตัวอย่าง หรือพิมพ์โจทย์ให้ Kimi K3.1 ช่วยคิดพรอมต์ได้เลย</h3>
+            <EmotionAvatar emotionId="greeting" size={76} />
+            <h3>สวัสดีครับมิก! จ๋องแจ๋งพร้อมช่วยวิเคราะห์ภาพ แตกพรอมต์ และแต่งเพลง Suno v6 แล้ว</h3>
             <p>
-              ลากรูปมาวาง, กด `Ctrl+V` วางภาพจากหน้าจอ หรือพิมพ์คุยต่อเนื่องเพื่อแก้แสง สี ชุด และมุมกล้องได้ไม่จำกัดรอบ
+              โหลดฐานข้อมูล Persona, SOP 6 ขั้น, โปรไฟล์ MIX-IMAGE และคู่มือ Suno v6 ฉบับ 139 หน้าเรียบร้อย ลากรูปมาวาง, `Ctrl+V` หรือพิมพ์โจทย์ได้เลย
             </p>
             <div className="kimi-starter-chips">
               <button
@@ -645,181 +1162,208 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                 className="kimi-starter-chip"
                 onClick={() => fileInputRef.current?.click()}
               >
-                🖼️ เลือกรูปเพื่อแกะพรอมต์ทันที
+                🖼️ แนบรูปให้จ๋องแจ๋งแกะพรอมต์
               </button>
               <button
                 type="button"
                 className="kimi-starter-chip"
                 onClick={() =>
-                  setDraftText('ช่วยคิดไอเดียพรอมต์ถ่ายภาพพอร์ตเทรตแนว Urban Fashion โทนเขียวเซจ ให้เหมาะกับ Persona ของฉันหน่อย')
+                  setDraftText(
+                    'ช่วยแต่งเพลงไทยสไตล์ R&B / Pop Ballad เศร้าลึกเกี่ยวกับฝนตกคืนเหงาบน Suno v6 พร้อม Style Prompt, Exclude Styles และเนื้อ 2 ชุด (ฉบับเผยแพร่ + สะกดตามเสียง)'
+                  )
                 }
               >
-                💡 คิดไอเดียพรอมต์ใหม่จาก Persona
+                🎵 ทดลองแต่งเพลง Suno v6 + คำอ่านไทย
               </button>
               <button
                 type="button"
                 className="kimi-starter-chip"
                 onClick={() =>
-                  setDraftText('ช่วยดูแนวโน้มสไตล์พรอมต์ในคลังของฉันตอนนี้ แล้วแนะนำพรอมต์ต่อยอดที่ยังขาดอยู่ 1 ชุด')
+                  setDraftText(
+                    'ช่วยคิดพรอมต์ Key Visual สไตล์ Cyberpunk Sci-Fi ให้ร้าน MIX-IMAGE Art & Audio 1 ชุดที่ดีที่สุด'
+                  )
                 }
               >
-                📚 วิเคราะห์คลังพรอมต์ที่มีอยู่
+                💡 คิด Key Visual ตามโปรไฟล์ MIX-IMAGE
               </button>
             </div>
           </div>
         ) : (
           <div className="kimi-messages-list">
-            {chatMessages.map((msg, idx) => (
-              <article
-                key={msg.id}
-                className={`kimi-msg-row ${msg.role === 'user' ? 'is-user' : 'is-assistant'} ${msg.isError ? 'is-error' : ''}`}
-              >
-                <div className="kimi-msg-avatar">
-                  <ThreeDIcon
-                    name={msg.role === 'user' ? '80_mascot-idle' : '51_ai-chat'}
-                    size={32}
-                  />
-                </div>
-                <div className="kimi-msg-bubble">
-                  <div className="kimi-msg-meta">
-                    <strong>{msg.role === 'user' ? 'คุณ' : 'Kimi K3.1 (AWS Bedrock)'}</strong>
-                    {msg.latencyMs && (
-                      <span>{(msg.latencyMs / 1000).toFixed(1)}s • {msg.usage?.totalTokens || 0} tokens</span>
+            {chatMessages.map((msg, idx) => {
+              const emo = msg.role === 'assistant' ? getEmotionMeta(msg.emotion || 'idle') : null
+              const isSoundPrompt = msg.extractedPrompt?.category === 'sound'
+              return (
+                <article
+                  key={msg.id}
+                  className={`kimi-msg-row ${msg.role === 'user' ? 'is-user' : 'is-assistant'} ${msg.isError ? 'is-error' : ''}`}
+                >
+                  <div className="kimi-msg-avatar" title={emo ? `ท่าทาง: ${emo.label}` : 'คุณมิก'}>
+                    {msg.role === 'user' ? (
+                      <ThreeDIcon name="80_mascot-idle" size={32} />
+                    ) : (
+                      <EmotionAvatar emotionId={msg.emotion || 'idle'} size={34} />
                     )}
                   </div>
-
-                  {Array.isArray(msg.images) && msg.images.length > 0 && (
-                    <div className="kimi-msg-images">
-                      {msg.images.map((im, i) =>
-                        im.dataUrl || im.vaultThumb ? (
-                          <img
-                            key={i}
-                            src={im.dataUrl || im.vaultThumb}
-                            alt={`Attached ${i + 1}`}
-                            className="kimi-msg-thumb"
-                          />
-                        ) : (
-                          <span key={i} className="kimi-stripped-img-tag">🖼️ ภาพในประวัติเดิม</span>
-                        )
-                      )}
-                    </div>
-                  )}
-
-                  <div className="kimi-msg-text">{msg.text}</div>
-
-                  {msg.reasoning && (
-                    <div className="kimi-reasoning-box">
-                      <button
-                        type="button"
-                        className="kimi-reasoning-toggle"
-                        onClick={() => toggleReasoning(msg.id)}
-                      >
-                        {openReasoningIds.has(msg.id) ? '▾ ซ่อนวิธีคิด (Reasoning)' : '▸ ดูวิธีคิดของ Kimi (Reasoning)'}
-                      </button>
-                      {openReasoningIds.has(msg.id) && (
-                        <pre className="kimi-reasoning-content">{msg.reasoning}</pre>
-                      )}
-                    </div>
-                  )}
-
-                  {msg.extractedPrompt && (
-                    <div className="kimi-extracted-card">
-                      <div className="kimi-extracted-header">
-                        <div>
-                          <span className="kimi-ext-eyebrow">✨ โครงสร้างพรอมต์พร้อมนำเข้าคลัง</span>
-                          <h4>{msg.extractedPrompt.title || 'พรอมต์จาก Kimi Vision'}</h4>
-                        </div>
-                        <div className="kimi-ext-badges">
-                          <span className="kimi-ext-pill">
-                            {categoryLabelMap.get(msg.extractedPrompt.category) || msg.extractedPrompt.category}
+                  <div className="kimi-msg-bubble">
+                    <div className="kimi-msg-meta">
+                      <div className="jongjang-msg-sender-row">
+                        <strong>{msg.role === 'user' ? 'มิก (MIX-IMAGE)' : 'จ๋องแจ๋ง'}</strong>
+                        {emo && (
+                          <span className="jongjang-msg-emo-pill">
+                            {emo.emoji} {emo.label}
                           </span>
-                          {msg.extractedPrompt.tool && (
-                            <span className="kimi-ext-pill">{msg.extractedPrompt.tool}</span>
-                          )}
-                          {msg.extractedPrompt.aspectRatio && (
-                            <span className="kimi-ext-pill">{msg.extractedPrompt.aspectRatio}</span>
-                          )}
-                        </div>
+                        )}
                       </div>
+                      {msg.latencyMs && (
+                        <span>
+                          {(msg.latencyMs / 1000).toFixed(1)}s • {msg.usage?.totalTokens || 0} tokens
+                          {msg.usage?.cacheReadInputTokens ? ` (⚡ Cache ${msg.usage.cacheReadInputTokens})` : ''}
+                        </span>
+                      )}
+                    </div>
 
-                      <div className="kimi-ext-block">
-                        <div className="kimi-ext-block-head">
-                          <strong>Positive Prompt</strong>
-                          <button
-                            type="button"
-                            className="kimi-mini-copy"
-                            onClick={() => handleCopyValue(`${msg.id}-pos`, msg.extractedPrompt.promptText)}
-                          >
-                            {copiedFieldKey === `${msg.id}-pos` ? '✓ คัดลอกแล้ว' : 'คัดลอก'}
-                          </button>
-                        </div>
-                        <p>{msg.extractedPrompt.promptText}</p>
+                    {Array.isArray(msg.images) && msg.images.length > 0 && (
+                      <div className="kimi-msg-images">
+                        {msg.images.map((im, i) =>
+                          im.dataUrl || im.vaultThumb ? (
+                            <img
+                              key={i}
+                              src={im.dataUrl || im.vaultThumb}
+                              alt={`Attached ${i + 1}`}
+                              className="kimi-msg-thumb"
+                            />
+                          ) : (
+                            <span key={i} className="kimi-stripped-img-tag">🖼️ ภาพในประวัติเดิม</span>
+                          )
+                        )}
                       </div>
+                    )}
 
-                      {msg.extractedPrompt.negativePrompt && (
+                    <div className="kimi-msg-text">{renderFormattedText(msg.text)}</div>
+
+                    {msg.reasoning && (
+                      <div className="kimi-reasoning-box">
+                        <button
+                          type="button"
+                          className="kimi-reasoning-toggle"
+                          onClick={() => toggleReasoning(msg.id)}
+                        >
+                          {openReasoningIds.has(msg.id)
+                            ? '▾ ซ่อนวิธีคิดของจ๋องแจ๋ง (Reasoning)'
+                            : '▸ ดูวิธีคิดของจ๋องแจ๋ง (Reasoning)'}
+                        </button>
+                        {openReasoningIds.has(msg.id) && (
+                          <pre className="kimi-reasoning-content">{msg.reasoning}</pre>
+                        )}
+                      </div>
+                    )}
+
+                    {msg.extractedPrompt && (
+                      <div className="kimi-extracted-card">
+                        <div className="kimi-extracted-header">
+                          <div>
+                            <span className="kimi-ext-eyebrow">
+                              {isSoundPrompt
+                                ? '🎵 แพ็กเพลง Suno v6 พร้อมบันทึกลงคลัง'
+                                : '✨ โครงสร้างพรอมต์พร้อมนำเข้าคลัง'}
+                            </span>
+                            <h4>{msg.extractedPrompt.title || 'พรอมต์จากจ๋องแจ๋ง AI'}</h4>
+                          </div>
+                          <div className="kimi-ext-badges">
+                            <span className="kimi-ext-pill">
+                              {categoryLabelMap.get(msg.extractedPrompt.category) || msg.extractedPrompt.category}
+                            </span>
+                            {msg.extractedPrompt.tool && (
+                              <span className="kimi-ext-pill">{msg.extractedPrompt.tool}</span>
+                            )}
+                            {msg.extractedPrompt.aspectRatio && (
+                              <span className="kimi-ext-pill">{msg.extractedPrompt.aspectRatio}</span>
+                            )}
+                          </div>
+                        </div>
+
                         <div className="kimi-ext-block">
                           <div className="kimi-ext-block-head">
-                            <strong>Negative Prompt</strong>
+                            <strong>{isSoundPrompt ? 'Style Prompt & Lyrics (Suno v6)' : 'Positive Prompt'}</strong>
                             <button
                               type="button"
                               className="kimi-mini-copy"
-                              onClick={() => handleCopyValue(`${msg.id}-neg`, msg.extractedPrompt.negativePrompt)}
+                              onClick={() => handleCopyValue(`${msg.id}-pos`, msg.extractedPrompt.promptText)}
                             >
-                              {copiedFieldKey === `${msg.id}-neg` ? '✓ คัดลอกแล้ว' : 'คัดลอก'}
+                              {copiedFieldKey === `${msg.id}-pos` ? '✓ คัดลอกแล้ว' : 'คัดลอก'}
                             </button>
                           </div>
-                          <p>{msg.extractedPrompt.negativePrompt}</p>
+                          <p style={{ whiteSpace: 'pre-wrap' }}>{msg.extractedPrompt.promptText}</p>
                         </div>
-                      )}
 
-                      {msg.extractedPrompt.tags?.length > 0 && (
-                        <div className="kimi-ext-tags">
-                          {msg.extractedPrompt.tags.map((t) => (
-                            <span key={t} className="tag-pill">#{t}</span>
-                          ))}
+                        {msg.extractedPrompt.negativePrompt && (
+                          <div className="kimi-ext-block">
+                            <div className="kimi-ext-block-head">
+                              <strong>{isSoundPrompt ? 'Exclude Styles (คำนามโดด)' : 'Negative Prompt'}</strong>
+                              <button
+                                type="button"
+                                className="kimi-mini-copy"
+                                onClick={() =>
+                                  handleCopyValue(`${msg.id}-neg`, msg.extractedPrompt.negativePrompt)
+                                }
+                              >
+                                {copiedFieldKey === `${msg.id}-neg` ? '✓ คัดลอกแล้ว' : 'คัดลอก'}
+                              </button>
+                            </div>
+                            <p>{msg.extractedPrompt.negativePrompt}</p>
+                          </div>
+                        )}
+
+                        {msg.extractedPrompt.tags?.length > 0 && (
+                          <div className="kimi-ext-tags">
+                            {msg.extractedPrompt.tags.map((t) => (
+                              <span key={t} className="tag-pill">#{t}</span>
+                            ))}
+                          </div>
+                        )}
+
+                        {msg.extractedPrompt.notes && (
+                          <p className="kimi-ext-notes">📝 {msg.extractedPrompt.notes}</p>
+                        )}
+
+                        <div className="kimi-ext-actions">
+                          <button
+                            type="button"
+                            className="primary-button"
+                            onClick={() => handleQuickSave(msg, idx)}
+                            disabled={savingId === msg.id}
+                          >
+                            <ThreeDIcon name="58_state-success" size={18} />
+                            <span>{savingId === msg.id ? 'กำลังบันทึก...' : 'บันทึกเข้าคลังพรอมต์ทันที'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            onClick={() => handleOpenInEditor(msg, idx)}
+                          >
+                            <ThreeDIcon name="19_action-edit-prompt" size={18} />
+                            <span>เปิดแก้ไขในฟอร์มก่อนบันทึก</span>
+                          </button>
                         </div>
-                      )}
-
-                      {msg.extractedPrompt.notes && (
-                        <p className="kimi-ext-notes">📝 {msg.extractedPrompt.notes}</p>
-                      )}
-
-                      <div className="kimi-ext-actions">
-                        <button
-                          type="button"
-                          className="primary-button"
-                          onClick={() => handleQuickSave(msg, idx)}
-                          disabled={savingId === msg.id}
-                        >
-                          <ThreeDIcon name="58_state-success" size={18} />
-                          <span>{savingId === msg.id ? 'กำลังบันทึก...' : 'บันทึกเข้าคลังพรอมต์ทันที'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary-button"
-                          onClick={() => handleOpenInEditor(msg, idx)}
-                        >
-                          <ThreeDIcon name="19_action-edit-prompt" size={18} />
-                          <span>เปิดแก้ไขในฟอร์มก่อนบันทึก</span>
-                        </button>
                       </div>
-                    </div>
-                  )}
-                </div>
-              </article>
-            ))}
+                    )}
+                  </div>
+                </article>
+              )
+            })}
 
             {sending && (
               <div className="kimi-msg-row is-assistant is-loading">
                 <div className="kimi-msg-avatar">
-                  <ThreeDIcon name="82_mascot-thinking" size={32} />
+                  <EmotionAvatar emotionId="thinking" size={34} />
                 </div>
                 <div className="kimi-msg-bubble">
                   <div className="kimi-typing-indicator">
                     <span />
                     <span />
                     <span />
-                    <p>Kimi K3.1 กำลังวิเคราะห์ภาพและเรียบเรียงพรอมต์...</p>
+                    <p>จ๋องแจ๋งกำลังวิเคราะห์ตาม SOP และจัดเตรียมคำตอบที่ดีที่สุด...</p>
                   </div>
                 </div>
               </div>
@@ -829,7 +1373,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         )}
       </div>
 
-      {/* 6. Multimodal Composer Card (Drag & Drop + Paste + Text + Presets) */}
+      {/* 6. Multimodal Composer Card */}
       <div
         className={`kimi-composer-card ${isDragOver ? 'is-drag-over' : ''}`}
         onDragOver={(e) => {
@@ -851,8 +1395,15 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
               type="button"
               className="kimi-quick-chip"
               onClick={() => {
-                if (attachedImages.length > 0 || q.mode === 'chat') {
-                  handleSend(q.text, q.mode)
+                if (attachedImages.length > 0 || q.mode === 'chat' || q.mode === 'suno') {
+                  if (q.mode === 'suno') {
+                    setDraftText((prev) =>
+                      prev.trim() ? prev : `${q.text}\n\n[หัวข้อ/อารมณ์เพลงที่ต้องการ]: `
+                    )
+                    flash?.('ใส่แม่แบบคำสั่ง Suno v6 แล้ว พิมพ์โจทย์เพลงต่อท้ายแล้วกดส่งได้เลยครับ')
+                  } else {
+                    handleSend(q.text, q.mode)
+                  }
                 } else {
                   setDraftText(q.text)
                   flash?.('ใส่คำสั่งตัวอย่างแล้ว กรุณาแนบรูปหรือพิมพ์ปรับแก้ได้เลยครับ')
@@ -913,7 +1464,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                 handleSend()
               }
             }}
-            placeholder="ลากรูป / Ctrl+V วางรูปที่นี่ หรือพิมพ์คำสั่งคุยกับ Kimi (กด Enter ส่ง)..."
+            placeholder="ลากรูป / Ctrl+V วางรูป หรือสั่งงานจ๋องแจ๋ง (แกะพรอมต์, แต่งเพลง Suno v6, วางแผนงาน)..."
           />
 
           <button
@@ -923,10 +1474,12 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             disabled={sending || (!draftText.trim() && attachedImages.length === 0)}
           >
             <ThreeDIcon name="57_ai-magic" size={22} />
-            <span>{sending ? 'กำลังคิด...' : 'ส่งให้ Kimi'}</span>
+            <span>{sending ? 'กำลังคิด...' : 'ส่งให้จ๋องแจ๋ง'}</span>
           </button>
         </div>
       </div>
     </section>
   )
 })
+
+export { KimiVisionStudio as JongJangStudio }

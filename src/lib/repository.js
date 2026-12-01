@@ -5,6 +5,7 @@ import {
   doc,
   getDocs,
   serverTimestamp,
+  setDoc,
   updateDoc,
 } from 'firebase/firestore'
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
@@ -562,4 +563,106 @@ export const deleteCloudAccount = async (id) => {
   } catch (err) {
     console.warn('deleteDoc (account) error:', err)
   }
+}
+
+// =====================================================================
+// Persona & Knowledge Base Modules — Firestore & Local Mirror CRUD
+// =====================================================================
+
+const PERSONA_COLLECTION = 'persona_modules'
+const LOCAL_PERSONA_KEY = 'mix-image-prompt-vault.persona-db.v1'
+
+const normalizePersonaModule = (id, data = {}) => ({
+  id,
+  order: typeof data.order === 'number' ? data.order : 99,
+  key: data.key || id,
+  title: data.title || id,
+  badge: data.badge || '',
+  description: data.description || '',
+  activation: data.activation || 'always',
+  enabled: typeof data.enabled === 'boolean' ? data.enabled : true,
+  manualFile: data.manualFile || '',
+  manualUrl: data.manualUrl || '',
+  fullSizeBytes: Number(data.fullSizeBytes) || 0,
+  isMasterManual: Boolean(data.isMasterManual),
+  content: data.content || '',
+  updatedAt: asDateValue(data.updated_at || data.updatedAt || data.created_at),
+})
+
+export const readLocalPersonaModules = (fallbackModules = []) => {
+  try {
+    const raw = localStorage.getItem(LOCAL_PERSONA_KEY)
+    if (!raw) return fallbackModules
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed) || parsed.length === 0) return fallbackModules
+    const map = new Map(parsed.map((m) => [m.id, normalizePersonaModule(m.id, m)]))
+    for (const def of fallbackModules) {
+      if (!map.has(def.id)) map.set(def.id, normalizePersonaModule(def.id, def))
+    }
+    return Array.from(map.values()).sort((a, b) => a.order - b.order)
+  } catch {
+    return fallbackModules
+  }
+}
+
+export const writeLocalPersonaModules = (modules) => {
+  try {
+    localStorage.setItem(LOCAL_PERSONA_KEY, JSON.stringify(modules))
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export const saveCloudPersonaModule = async (mod) => {
+  if (!mod?.id) return
+  await setDoc(
+    doc(db, PERSONA_COLLECTION, mod.id),
+    {
+      order: typeof mod.order === 'number' ? mod.order : 99,
+      key: mod.key || mod.id,
+      title: mod.title || '',
+      badge: mod.badge || '',
+      description: mod.description || '',
+      activation: mod.activation || 'always',
+      enabled: typeof mod.enabled === 'boolean' ? mod.enabled : true,
+      manualFile: mod.manualFile || '',
+      manualUrl: mod.manualUrl || '',
+      fullSizeBytes: Number(mod.fullSizeBytes) || 0,
+      isMasterManual: Boolean(mod.isMasterManual),
+      content: mod.content || '',
+      updated_at: serverTimestamp(),
+    },
+    { merge: true }
+  )
+}
+
+export const loadCloudPersonaModules = async (defaultModules = []) => {
+  const snap = await getDocs(collection(db, PERSONA_COLLECTION))
+  const existingMap = new Map()
+  snap.docs.forEach((d) => {
+    existingMap.set(d.id, normalizePersonaModule(d.id, d.data()))
+  })
+
+  // Seed any missing default modules into Firestore idempotently
+  const missing = defaultModules.filter((def) => !existingMap.has(def.id))
+  if (missing.length > 0) {
+    await Promise.all(
+      missing.map((def) =>
+        setDoc(
+          doc(db, PERSONA_COLLECTION, def.id),
+          {
+            ...def,
+            created_at: serverTimestamp(),
+            updated_at: serverTimestamp(),
+          },
+          { merge: true }
+        )
+      )
+    )
+    missing.forEach((def) => {
+      existingMap.set(def.id, normalizePersonaModule(def.id, def))
+    })
+  }
+
+  return Array.from(existingMap.values()).sort((a, b) => a.order - b.order)
 }

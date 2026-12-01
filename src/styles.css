@@ -12103,6 +12103,20 @@ a:hover > .three-d-icon,
   color: #5C7064;
 }
 
+.kimi-config-head .kimi-top-btn span {
+  color: inherit;
+  font-size: inherit;
+}
+
+.jongjang-inline-code {
+  padding: 0.08rem 0.34rem;
+  border-radius: 0.35rem;
+  background: #EFF5EE;
+  border: 1px solid #D4E4D3;
+  color: #1D5742;
+  font-size: 0.8em;
+}
+
 .kimi-health-msg {
   font-size: 0.74rem !important;
   font-weight: 700;
@@ -12678,7 +12692,290 @@ a:hover > .three-d-icon,
   .kimi-send-btn {
     width: 100%;
   }
+
+  .jongjang-modules-grid,
+  .jongjang-emotions-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .jongjang-module-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .jongjang-manual-modal {
+    width: calc(100vw - 1.2rem);
+    max-height: 88vh;
+  }
 }
+
+/* ==========================================================================
+   JONGJANG PERSONA DATABASE, 20 EMOTIONS & MD MANUAL VIEWER
+   ========================================================================== */
+.jongjang-hero-avatar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+  flex-shrink: 0;
+}
+
+.jongjang-emotion-img {
+  border-radius: 14px;
+  object-fit: contain;
+  display: block;
+}
+
+.jongjang-hero-emotion-badge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #B7D4B6;
+  color: #1F5B46;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(46, 125, 98, 0.08);
+}
+
+.jongjang-persona-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.jongjang-modules-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+}
+
+.jongjang-module-card {
+  padding: 0.85rem 0.95rem;
+  border-radius: 1rem;
+  background: #FFFFFF;
+  border: 1.5px solid #D9E9D9;
+  box-shadow: 0 4px 12px rgba(46, 125, 98, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+  transition: border-color 0.18s ease, opacity 0.18s ease;
+}
+
+.jongjang-module-card.is-enabled {
+  border-color: #9DC599;
+  background: linear-gradient(155deg, #FFFFFF 0%, #F5FAF4 100%);
+}
+
+.jongjang-module-card.is-disabled {
+  opacity: 0.68;
+}
+
+.jongjang-module-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.jongjang-module-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  cursor: pointer;
+  min-width: 0;
+  flex: 1;
+}
+
+.jongjang-module-check input {
+  margin-top: 0.22rem;
+  accent-color: #2E7D62;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.jongjang-module-check strong {
+  display: block;
+  font-size: 0.88rem;
+  color: #1C2D24;
+  margin-bottom: 0.25rem;
+}
+
+.jongjang-module-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.jongjang-module-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.jongjang-module-desc {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #4A5E52;
+  line-height: 1.48;
+  padding-left: 1.65rem;
+}
+
+.jongjang-module-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+}
+
+.jongjang-extra-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px dashed #CFE3CF;
+}
+
+.jongjang-extra-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #2B3D33;
+}
+
+.jongjang-emotions-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.jongjang-emotion-notice {
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.9rem;
+  background: #F4F9F3;
+  border: 1px solid #B7D4B6;
+  font-size: 0.76rem;
+  color: #2B3D33;
+  line-height: 1.5;
+}
+
+.jongjang-emotion-notice strong {
+  display: block;
+  margin-bottom: 0.2rem;
+  color: #1F5B46;
+}
+
+.jongjang-emotion-notice p {
+  margin: 0;
+}
+
+.jongjang-emotions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.55rem;
+}
+
+.jongjang-emotion-card {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.85rem;
+  background: #FFFFFF;
+  border: 1px solid #DCEADC;
+}
+
+.jongjang-emotion-card strong {
+  display: block;
+  font-size: 0.78rem;
+  color: #1C2D24;
+}
+
+.jongjang-emotion-card span {
+  display: block;
+  font-size: 0.69rem;
+  color: #5C7064;
+  line-height: 1.35;
+}
+
+.jongjang-msg-sender-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.jongjang-msg-emo-pill {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: #EEF6EC;
+  border: 1px solid #C5DFC4;
+  color: #205B47;
+}
+
+.jongjang-manual-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(20, 34, 26, 0.58);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.jongjang-manual-modal {
+  width: min(880px, 94vw);
+  max-height: 84vh;
+  background: #FFFFFF;
+  border: 1.5px solid #B7D4B6;
+  border-radius: 1.25rem;
+  box-shadow: 0 24px 50px rgba(15, 32, 22, 0.25);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.jongjang-manual-head {
+  padding: 0.85rem 1.1rem;
+  background: #F4F9F3;
+  border-bottom: 1px solid #D9E9D9;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.jongjang-manual-head strong {
+  display: block;
+  font-size: 0.92rem;
+  color: #1C2D24;
+}
+
+.jongjang-manual-head span {
+  display: block;
+  font-size: 0.72rem;
+  color: #5C7064;
+}
+
+.jongjang-manual-pre {
+  margin: 0;
+  padding: 1rem 1.15rem;
+  overflow-y: auto;
+  font-family: inherit;
+  font-size: 0.78rem;
+  line-height: 1.62;
+  color: #1C2D24;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 
 
 
