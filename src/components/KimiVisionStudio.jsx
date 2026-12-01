@@ -229,6 +229,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   const [manualPreview, setManualPreview] = useState(null) // { title, file, text, loading }
 
   const [usePersonaDb, setUsePersonaDb] = useState(true)
+  const [tokenSaverMode, setTokenSaverMode] = useState('auto') // 'auto' | 'eco' | 'full'
   const [sunoKnowledgeMode, setSunoKnowledgeMode] = useState('auto') // 'auto' | 'always' | 'off'
   const [identityLock, setIdentityLock] = useState(false)
   const [useVaultContext, setUseVaultContext] = useState(true)
@@ -604,7 +605,8 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     setSending(true)
 
     try {
-      const payloadMessages = nextHistory.slice(-14).map((m) => ({
+      const cleanHistory = nextHistory.filter((m) => !m.isError)
+      const payloadMessages = cleanHistory.slice(-12).map((m) => ({
         role: m.role,
         text: m.text,
         images:
@@ -619,18 +621,19 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             : undefined,
       }))
 
-      // Gather active Persona DB modules neatly separated into Core (always-on, prompt cached) and Music
-      const activeModules = usePersonaDb
-        ? personaModules
-            .filter((m) => m.enabled)
-            .map((m) => ({
-              id: m.id,
-              key: m.key,
-              title: m.title,
-              activation: m.activation,
-              content: m.content,
-            }))
+      // Send only enabled IDs + diffs from defaults to avoid uploading 50 KB+ unchanged markdown on every chat turn
+      const defaultMap = new Map(DEFAULT_PERSONA_MODULES.map((d) => [d.id, d.content]))
+      const enabledModuleIds = usePersonaDb
+        ? personaModules.filter((m) => m.enabled).map((m) => m.id)
         : []
+      const personaOverrides = {}
+      if (usePersonaDb) {
+        for (const m of personaModules) {
+          if (m.enabled && m.content && m.content !== defaultMap.get(m.id)) {
+            personaOverrides[m.id] = m.content
+          }
+        }
+      }
 
       const res = await fetch(endpointUrl.trim() || DEFAULT_KIMI_ENDPOINT, {
         method: 'POST',
@@ -641,10 +644,12 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         body: JSON.stringify({
           modelId,
           mode: effectiveMode,
+          tokenSaverMode,
           identityLock,
           usePersonaDb,
           sunoKnowledgeMode,
-          personaModules: activeModules,
+          enabledModuleIds,
+          personaOverrides,
           personaBrief: usePersonaDb ? personaBrief : '',
           vaultSummary,
           messages: payloadMessages,
@@ -667,6 +672,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         reasoning: data.reasoning || '',
         extractedPrompt: data.extractedPrompt || null,
         sunoMeta: data.sunoMeta || null,
+        promptTier: data.promptTier || '',
         modelId: data.modelId || modelId,
         usage: data.usage || null,
         latencyMs: data.metrics?.latencyMs || null,
@@ -1121,6 +1127,24 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
         <button
           type="button"
+          className={`kimi-toggle-pill ${tokenSaverMode !== 'full' ? 'active' : ''}`}
+          onClick={() =>
+            setTokenSaverMode((curr) => (curr === 'auto' ? 'eco' : curr === 'eco' ? 'full' : 'auto'))
+          }
+          title="อัตโนมัติ: ตอบสั้นใช้น้อย ~1K tokens และเปิดความรู้เต็มเฉพาะตอนทำภาพ/Suno"
+        >
+          <span>
+            ⚡ ประหยัดโทเคน:{' '}
+            {tokenSaverMode === 'auto'
+              ? 'อัตโนมัติ'
+              : tokenSaverMode === 'eco'
+              ? 'ประหยัดสูงสุด'
+              : 'ส่งฉบับเต็ม'}
+          </span>
+        </button>
+
+        <button
+          type="button"
           className={`kimi-toggle-pill ${sunoKnowledgeMode !== 'off' ? 'active' : ''}`}
           onClick={() =>
             setSunoKnowledgeMode((curr) => (curr === 'auto' ? 'always' : curr === 'always' ? 'off' : 'auto'))
@@ -1218,7 +1242,8 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                       {msg.latencyMs && (
                         <span>
                           {(msg.latencyMs / 1000).toFixed(1)}s • {msg.usage?.totalTokens || 0} tokens
-                          {msg.usage?.cacheReadInputTokens ? ` (⚡ Cache ${msg.usage.cacheReadInputTokens})` : ''}
+                          {msg.usage ? ` (เข้า ${msg.usage.effectiveInputTokens ?? ((msg.usage.inputTokens || 0) + (msg.usage.cacheWriteInputTokens || 0))} / ออก ${msg.usage.outputTokens || 0})` : ''}
+                          {msg.promptTier === 'quick' ? ' • ⚡ ตอบไว' : msg.promptTier === 'suno' ? ' • 🎵 Suno' : ''}
                         </span>
                       )}
                     </div>

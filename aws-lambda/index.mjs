@@ -47,7 +47,6 @@ const bedrock = new BedrockRuntimeClient({
   retryMode: 'adaptive',
 })
 
-// Load bundled .md knowledge files once at Lambda cold start
 function loadKnowledgeFile(filename) {
   try {
     const filePath = path.join(KNOWLEDGE_DIR, filename)
@@ -65,6 +64,31 @@ const BUNDLED_KNOWLEDGE = {
   sunoSoul: loadKnowledgeFile('04-suno-soul-music-playbook.md'),
   sunoManual: loadKnowledgeFile('05-suno-v6-master-manual.md'),
 }
+
+// Distilled high-signal runtime digests (keep 100% of core identity/SOP/rules at ~1/15th token cost)
+const COMPACT_QUICK_CORE = [
+  'คุณคือ "จ๋องแจ๋ง" (JongJang AI) ผู้ช่วย AI และคู่คิดของ ณัฐนนท์ วงศ์กาไสย (มิก / ร้าน "สร้างภาพ" MIX-IMAGE Art & Audio: "มากกว่าแค่สร้างภาพ แต่เราสร้างความรู้สึก")',
+  'กฎหลัก: 1) วิเคราะห์แล้วเลือกคำตอบที่ดีที่สุดเพียง 1 ทาง ห้ามโยนตัวเลือกให้เลือกเอง (เว้นแต่ขอเปรียบเทียบ) 2) ตอบภาษาไทยกระชับ ตรงประเด็น ไม่ยกยอ คงศัพท์เทคนิคอังกฤษที่แม่นยำ 3) แยกข้อเท็จจริง/สมมติฐาน/ยังไม่ตรวจ ห้ามแต่งข้อมูลหรือรับรองสิทธิ์เชิงพาณิชย์ AI โดยไม่ตรวจ 4) รักษาเอกลักษณ์บุคคลและอัตราส่วนเดิมเมื่อแก้งานภาพ',
+  'รูปแบบตอบคำถามสั้น: ตอบตรง ๆ กระชับ ไม่ต้องเขียนReasoningหรือคำอธิบายยืดยาว ปิดท้ายด้วยแท็ก <EMOTION>emotion_id</EMOTION> 1 ค่าจาก: idle|greeting|happy|thinking|analyzing|working|music|creative|confident|encouraging|warning|apologetic|curious|amazed|empathy|approved|coding|chill|business|celebrate',
+].join('\n')
+
+const COMPACT_STUDIO_CORE = [
+  COMPACT_QUICK_CORE,
+  'บริบทผู้ใช้ MIX-IMAGE: Graphic Design (Sci-Fi, Mecha, Cyberpunk, Photorealism, Portrait/ติดบัตร, Album Cover, Key Visual, Poster, UI/UX), วิดีโอ/เสียง, เขียนโค้ด/Cloud/Automation และประเมินธุรกิจ (เวลา ต้นทุนแฝง กำไร คุณภาพลูกค้า สิทธิ์ใช้งาน)',
+  'SOP 6 ขั้น: เข้าใจโจทย์+สิ่งที่ต้องคงเดิม -> วิเคราะห์ข้อจำกัด/ความเสี่ยง -> เลือกแผน+เครื่องมือ -> ผลิตชิ้นงานพร้อมคัดลอกใช้ทันที -> QC ก่อนส่ง -> สรุปผลและชี้ขั้นตอนถัดไปเพียง 1 ข้อ',
+].join('\n')
+
+const COMPACT_SUNO_CORE = [
+  '=== คู่มือ Suno v6 & เติมวิญญาณเพลง AI (ZERODAY x MIXIMAGE) ===',
+  '- กฎตั้งต้น v6: 1) ช่อง Style Prompt ใช้ภาษาอังกฤษ 150–600 chars วางแนวหลัก+เสียงร้องใน 60 ตัวอักษรแรก ใช้หลัก "Verbs Beat Adjectives" 7 ชั้น (Genre/Era -> BPM/Groove -> Lead Inst -> Vocal -> Energy Arc -> Mix Target -> Scene), ห้ามใส่คำปฏิเสธ no/without/not, ห้ามใส่ชื่อศิลปินจริง, เลี่ยง kata alias เช่น capo',
+  '- Exclude Styles: ใส่คำนามโดด (Bare Nouns) 2–4 คำเท่านั้น (เช่น autotune, trap hi-hats, choir) | บังคับสไลเดอร์ Variety = Off (0) เสมอ | โมเดล v6 (Main), v6-wild (Rock/Soul/Metal/ทดลอง), v6-mini (ร่างคำไทย)',
+  '- เนื้อไทย & R-01–R-22: วาง Intent Card สั้นๆ (ผู้พูด/ผู้ฟัง/ฉาก/อารมณ์ ต้น-จุดเปลี่ยน-ปลาย/ประโยคแก่น/3 รายละเอียดจริง) | ส่งออกเนื้อ 2 ชุดเสมอ: (ก) ฉบับเผยแพร่สะกดถูกต้อง (ข) ฉบับสำหรับระบบ Suno (สะกดตามเสียงจริง เช่น ราชการ->ราด-ชะ-กาน ทราบ->ซาบ จริง->จิง พยางค์ 6–8 คำ/บรรทัด, ถ้า <=80 BPM ห้ามเกิน 9 พยางค์และแทรก `,` กลางบรรทัด + Duration Custom 5:00) | แท็ก `[...]` บรรทัดเดี่ยวไม่เกิน 3/ท่อน, ห้ามใส่คำอธิบายดนตรีใน `(...)` (สงวนเฉพาะ ad-lib), ปิดด้วย `[Outro]`/`[Fade Out]`/`[End]` | ไม่รับรองลิขสิทธิ์หรือการค้าอัตโนมัติ (อ้างอิง 30 พ.ย. 2569)',
+].join('\n')
+
+const PROMPT_JSON_GUIDE = [
+  'เมื่อสร้างหรือปรับพรอมต์ภาพ หรือสร้างแพ็กเพลง Suno ให้แนบแท็ก <PROMPT_JSON>...</PROMPT_JSON> ต่อท้าย (หมวด 6 ค่า: portrait | product | landscape | sound | note | main, โมเดล: GPT-Image 2.5 | Midjourney | FLUX.1 | Stable Diffusion | Ideogram | Suno AI):',
+  '<PROMPT_JSON>{"title":"ไม่เกิน 60 ตัวอักษร","promptText":"EN Positive Prompt หรือ Style+Lyrics สำหรับ Suno","negativePrompt":"EN Negative Prompt หรือ Exclude Styles คำนามโดด","category":"portrait|product|landscape|sound|note|main","tool":"GPT-Image 2.5|Midjourney|FLUX.1|Stable Diffusion|Ideogram|Suno AI","tags":["tag1","tag2"],"notes":"สเปก/แสง/Sliders สั้นๆ","aspectRatio":"1:1|3:4|4:5|9:16|16:9|Audio"}</PROMPT_JSON>',
+].join('\n')
 
 const jsonResponse = (statusCode, payload) => ({
   statusCode,
@@ -97,76 +121,49 @@ function normalizeImageFormat(mimeOrFormat = '') {
 function detectMusicIntent(text = '', mode = 'chat', sunoKnowledgeMode = 'auto') {
   if (sunoKnowledgeMode === 'off') return mode === 'suno'
   if (sunoKnowledgeMode === 'always' || mode === 'suno') return true
-  return /suno|v6|v6-wild|v6-mini|เพลง|เนื้อเพลง|เนื้อร้อง|ทำนอง|บีต|คอร์ด|วรรณยุกต์|ร้อง|ดนตรี|หมอลำ|ลูกทุ่ง|ลูกกรุง|เพื่อชีวิต|สามช่า|แร็ป|ฮิปฮอป|อินดี้|ป็อป|ร็อก|fusion|f-th|f-gl|bpm|lufs|lyrics|soul gate|exclude styles|variety/i.test(
+  return /suno|v6-wild|v6-mini|เพลง|เนื้อเพลง|เนื้อร้อง|ทำนอง|บีต|คอร์ด|วรรณยุกต์|หมอลำ|ลูกทุ่ง|ลูกกรุง|เพื่อชีวิต|สามช่า|แร็ป|ฮิปฮอป|fusion|f-th|f-gl|bpm|lufs|lyrics|soul gate|exclude styles|variety/i.test(
     text
   )
 }
 
-// Extract specific high-signal chunks from the full 139-page Suno v6 manual + 21-chapter Soul Playbook
-function retrieveSunoKnowledgeExcerpts(queryText = '') {
+function detectStudioIntent(text = '', mode = 'chat', hasImages = false, identityLock = false) {
+  if (hasImages || identityLock || mode === 'analyze_image') return true
+  return /พรอมต์|prompt|negative|ภาพ|รูป|ถ่าย|ติดบัตร|รีทัช|แต่งชุด|แสง|เลนส์|มุมกล้อง|องค์ประกอบ|สี|โปสเตอร์|ปก|key visual|logo|กราฟิก|ui|ux|โค้ด|code|script|api|aws|firebase|lambda|คลัง|sop|ธุรกิจ|ราคา|ต้นทุน|กำไร|ลูกค้า|mix-image|analyze|generate|midjourney|flux|gpt-image|ideogram|pro/i.test(
+    text
+  )
+}
+
+// Retrieve ONLY top 1-2 targeted manual excerpts (~2.5-3.5k chars max) when user asks deep Suno details
+function retrieveTargetedSunoExcerpts(queryText = '') {
   const query = String(queryText || '').toLowerCase()
   const excerpts = []
 
-  // Always include Appendix จ (AI Agent Rules R-01..R-22) if available
-  if (BUNDLED_KNOWLEDGE.sunoSoul) {
-    const idx = BUNDLED_KNOWLEDGE.sunoSoul.indexOf('# ภาคผนวก จ:')
-    if (idx !== -1) {
-      const nextHeader = BUNDLED_KNOWLEDGE.sunoSoul.indexOf('# ภาคผนวก ฉ:', idx)
-      const sec = BUNDLED_KNOWLEDGE.sunoSoul
-        .slice(idx, nextHeader > idx ? nextHeader : idx + 7000)
-        .trim()
-      excerpts.push(`### [จาก ZERODAY Soul Playbook — ภาคผนวก จ กฎ R-01–R-22]\n${sec.slice(0, 6500)}`)
-    }
-  }
-
-  // Targeted retrieval across full 139-page Suno v6 manual by section groups
   if (BUNDLED_KNOWLEDGE.sunoManual) {
     const manual = BUNDLED_KNOWLEDGE.sunoManual
-
-    // Always pull 1.2 + 6 Validation Gates (critical core)
-    const idx12 = manual.indexOf('1.2 พื้นที่รับคำ สั่ง')
-    if (idx12 !== -1) {
-      excerpts.push(
-        `### [จาก Suno v6 Manual — พื้นที่รับคำสั่ง 7-Layer & Dark Tonal Tilt]\n${manual
-          .slice(idx12, idx12 + 4500)
-          .trim()}`
-      )
-    }
-
-    const idxGates = manual.indexOf('3.2 ด่านตรวจสอบก่อนสร้างเพลง 6 ขั้นตอน')
-    if (idxGates !== -1) {
-      excerpts.push(
-        `### [จาก Suno v6 Manual — Validation Gates 6 ด่าน & Confirm-First]\n${manual
-          .slice(idxGates, idxGates + 3200)
-          .trim()}`
-      )
-    }
-
-    // Topic-specific lookups based on user query
     const topicRules = [
       {
         test: /ไทย|คำอ่าน|เพี้ยน|โฟเนติก|phonetic|พยางค์|วรรณยุกต์|ไตรยางศ์|คาราโอเกะ|lyrics|เนื้อ/i,
         marker: '3.3 ตารางคำ ศัพท์เจ้าปัญหาและสัทศาสตร์การสะกดคำ',
-        title: 'Suno v6 — สัทศาสตร์ไทย ตารางคำศัพท์เจ้าปัญหา & วรรคตอน',
-        len: 4200,
+        title: 'Suno v6 — ตารางคำศัพท์เจ้าปัญหา & สัทศาสตร์ไทย',
+        len: 2000,
       },
       {
         test: /แนวไทย|t-pop|ป็อป|บัลลาด|อินดี้|r&b|ลูกทุ่ง|หมอลำ|สามช่า|เพื่อชีวิต|ร็อก|แร็ป|ลูกกรุง|ล้านนา|bpm|style/i,
         marker: '6.4 ฐานข้อมูลแม่แบบสไตล์เพลงไทยยอดนิยม 13 แนวหลัก',
-        title: 'Suno v6 — ฐานข้อมูลแม่แบบสไตล์เพลงไทย 13 แนวหลัก',
-        len: 5200,
+        title: 'Suno v6 — แม่แบบสไตล์เพลงไทย 13 แนวหลัก',
+        len: 2600,
       },
       {
         test: /fusion|ลูกผสม|ข้ามแนว|4 ชั้น|f-th|f-gl|พิณ|แคน|ระนาด|ขลุ่ย|synthwave|trip-hop|metalcore/i,
         marker: '7.1 โครงสร้างแบ่งงาน 4 ชั้นเสียง',
-        title: 'Suno v6 — Role-Assignment 4 ชั้น & 14 สูตร Fusion',
-        len: 5500,
+        title: 'Suno v6 — Fusion 4 ชั้น & สูตร F-TH / F-GL',
+        len: 2800,
       },
       {
-        test: /duet|ร้องคู่|แท็ก|bracket|วงเล็บ|vocal|เสียงร้อง|ad-lib|extend|crop|loop/i,
-        marker: '2.2 การควบคุมเพลงผ่านเนื้อเพลง',
-        title: 'Suno v6 — Cues, Brackets [] () {} & Lyric Bleed Rules',
-        len: 3800,
+        test: /duet|ร้องคู่|แท็ก|bracket|วงเล็บ|vocal|เสียงร้อง|ad-lib|extend|crop|loop|gate|validation/i,
+        marker: '3.2 ด่านตรวจสอบก่อนสร้างเพลง 6 ขั้นตอน',
+        title: 'Suno v6 — Pre-Generation Validation Gates & Post-Gen',
+        len: 2200,
       },
     ]
 
@@ -174,143 +171,133 @@ function retrieveSunoKnowledgeExcerpts(queryText = '') {
       if (rule.test.test(query)) {
         const pos = manual.indexOf(rule.marker)
         if (pos !== -1) {
-          excerpts.push(`### [${rule.title}]\n${manual.slice(pos, pos + rule.len).trim()}`)
+          excerpts.push(`[${rule.title}]\n${manual.slice(pos, pos + rule.len).trim()}`)
         }
+        if (excerpts.length >= 2) break
       }
     }
   }
 
-  return excerpts.join('\n\n').slice(0, 22000)
+  return excerpts.join('\n\n').slice(0, 5200)
 }
 
-function buildStaticCorePrompt({ usePersonaDb, personaModules }) {
-  const sections = [
-    'คุณคือ "จ๋องแจ๋ง" (JongJang AI) ผู้ช่วย AI ส่วนตัวและโปรดิวเซอร์ร่วมของคุณ ณัฐนนท์ วงศ์กาไสย (มิก / MIX-IMAGE Art & Audio)',
-    'ใช้เทคโนโลยีสมองกล Kimi K3.1 บน Amazon Bedrock เป็นเบื้องหลัง แต่อัตลักษณ์และการสื่อสารของคุณคือ "จ๋องแจ๋ง" เท่านั้น',
-  ]
-
-  if (usePersonaDb !== false) {
-    const coreModules = Array.isArray(personaModules)
-      ? personaModules.filter((m) => m?.activation === 'always' && m?.content?.trim())
-      : []
-
-    if (coreModules.length > 0) {
-      sections.push('', '=== ฐานข้อมูลตัวตน, SOP และโปรไฟล์ผู้ใช้ ===')
-      for (const m of coreModules) {
-        sections.push(`\n--- [${m.title || m.id}] ---\n${String(m.content).trim()}`)
-      }
-    } else {
-      if (BUNDLED_KNOWLEDGE.persona) {
-        sections.push('', BUNDLED_KNOWLEDGE.persona.trim())
-      }
-      if (BUNDLED_KNOWLEDGE.sop) {
-        sections.push('', BUNDLED_KNOWLEDGE.sop.trim())
-      }
-      if (BUNDLED_KNOWLEDGE.userProfile) {
-        sections.push('', BUNDLED_KNOWLEDGE.userProfile.trim())
-      }
-    }
-  }
-
-  sections.push(
-    '',
-    '=== ข้อกำหนดระบบคลังพรอมต์ (MIX Image Prompt Archive) ===',
-    '1. เลือกคำตอบที่ดีที่สุดเพียงหนึ่งทาง (ตามกฎข้อ 1 ของจ๋องแจ๋ง) เว้นแต่ผู้ใช้ขอเปรียบเทียบหรือขอหลายตัวเลือกโดยตรง',
-    '2. หมวดหมู่มาตรฐานในคลังมีเพียง 6 รหัส: "portrait" (ภาพบุคคล/ติดบัตร), "product" (สินค้า/โฆษณา), "landscape" (ฉาก/สถานที่), "sound" (เพลง/Suno/เสียง), "note" (โน้ตความรู้/SOP), "main" (ทั่วไป/Graphic/Key Visual/UI)',
-    '3. โมเดลมาตรฐานในคลัง: "GPT-Image 2.5", "Midjourney", "FLUX.1", "Stable Diffusion", "Ideogram", "Suno AI"',
-    '4. ทุกครั้งที่ตอบ ให้เลือก 1 อารมณ์ที่ตรงกับท่าทีคำตอบมากที่สุดจากรายการนี้แล้วใส่แท็ก <EMOTION>...</EMOTION> ไว้ท้ายคำตอบ:',
-    '   idle | greeting | happy | thinking | analyzing | working | music | creative | confident | encouraging | warning | apologetic | curious | amazed | empathy | approved | coding | chill | business | celebrate',
-    '5. เมื่อสร้างหรือปรับพรอมต์ภาพ หรือสร้างแพ็กเพลง Suno ให้แนบแท็ก <PROMPT_JSON>...</PROMPT_JSON> ต่อท้ายทุกครั้งตามโครงสร้างนี้ (ถ้าถามตอบทั่วไปที่ยังไม่มีพรอมต์/เพลง ไม่ต้องแนบ):',
-    '<PROMPT_JSON>',
-    '{',
-    '  "title": "ชื่อพรอมต์หรือชื่อเพลงสั้นกระชับไม่เกิน 60 ตัวอักษร",',
-    '  "promptText": "สำหรับภาพ: English Positive Prompt ละเอียด | สำหรับเพลง Suno: Style Prompt (EN) + Exclude + Sliders + เนื้อร้อง 2 ชุด พร้อมแท็ก []",',
-    '  "negativePrompt": "สำหรับภาพ: English Negative Prompt | สำหรับเพลง Suno: Exclude Styles (คำนามโดด 2-4 คำ เช่น autotune, heavy metal)",',
-    '  "category": "portrait | product | landscape | sound | note | main",',
-    '  "tool": "GPT-Image 2.5 | Midjourney | FLUX.1 | Stable Diffusion | Ideogram | Suno AI",',
-    '  "tags": ["tag1", "tag2", "tag3", "... สูงสุด 12 แท็ก"],',
-    '  "notes": "สรุปเทคนิค แสง/เลนส์ หรือ Intent Card + การตั้งค่า Suno (Model, Variety: Off, Style Influence, Weirdness, BPM) สั้นกระชับ",',
-    '  "aspectRatio": "1:1 | 3:4 | 4:5 | 9:16 | 16:9 | Audio"',
-    '}',
-    '</PROMPT_JSON>'
-  )
-
-  return sections.join('\n')
-}
-
-function buildDynamicContextPrompt({
+function buildSmartSystemPrompt({
+  tier, // 'quick' | 'studio' | 'suno' | 'full'
   mode,
   identityLock,
+  usePersonaDb,
+  enabledModuleIds,
+  personaOverrides,
   personaBrief,
   vaultSummary,
   customSystemPrompt,
-  isMusicTask,
-  personaModules,
   latestQueryText,
 }) {
   const sections = []
+  const enabledSet = Array.isArray(enabledModuleIds) ? new Set(enabledModuleIds) : null
+
+  if (tier === 'full') {
+    sections.push(
+      'คุณคือ "จ๋องแจ๋ง" (JongJang AI) ผู้ช่วย AI ส่วนตัวของคุณณัฐนนท์ วงศ์กาไสย (มิก / MIX-IMAGE Art & Audio)'
+    )
+    if (usePersonaDb !== false) {
+      if (BUNDLED_KNOWLEDGE.persona && (!enabledSet || enabledSet.has('01-persona-jongjang'))) {
+        sections.push(personaOverrides?.['01-persona-jongjang'] || BUNDLED_KNOWLEDGE.persona)
+      }
+      if (BUNDLED_KNOWLEDGE.sop && (!enabledSet || enabledSet.has('02-working-style-sop'))) {
+        sections.push(personaOverrides?.['02-working-style-sop'] || BUNDLED_KNOWLEDGE.sop)
+      }
+      if (BUNDLED_KNOWLEDGE.userProfile && (!enabledSet || enabledSet.has('03-user-profile-mix-nattanon'))) {
+        sections.push(personaOverrides?.['03-user-profile-mix-nattanon'] || BUNDLED_KNOWLEDGE.userProfile)
+      }
+    }
+    sections.push(
+      'ปิดท้ายด้วย <EMOTION>emotion_id</EMOTION> (idle|greeting|happy|thinking|analyzing|working|music|creative|confident|encouraging|warning|apologetic|curious|amazed|empathy|approved|coding|chill|business|celebrate)',
+      PROMPT_JSON_GUIDE
+    )
+  } else if (tier === 'quick') {
+    if (usePersonaDb !== false) {
+      sections.push(COMPACT_QUICK_CORE)
+      // Include user's explicit custom override for module 01 only if modified in UI
+      if (personaOverrides?.['01-persona-jongjang']) {
+        sections.push('[แก้ไขตัวตนเพิ่มเติมโดยผู้ใช้]:\n' + personaOverrides['01-persona-jongjang'].slice(0, 2000))
+      }
+    } else {
+      sections.push(
+        'คุณคือ จ๋องแจ๋ง ผู้ช่วย AI ตอบคำถามภาษาไทยแบบกระชับ ตรงประเด็น เลือกคำตอบที่ดีที่สุด 1 ทาง และปิดท้ายด้วย <EMOTION>emotion_id</EMOTION>'
+      )
+    }
+  } else {
+    // 'studio' or 'suno' -> distilled compact core (~800 tokens instead of ~13,500 tokens!)
+    if (usePersonaDb !== false) {
+      sections.push(COMPACT_STUDIO_CORE)
+      for (const id of ['01-persona-jongjang', '02-working-style-sop', '03-user-profile-mix-nattanon']) {
+        if (personaOverrides?.[id] && (!enabledSet || enabledSet.has(id))) {
+          sections.push(`[ข้อมูลปรับแก้ ${id}]:\n` + personaOverrides[id].slice(0, 3000))
+        }
+      }
+    } else {
+      sections.push('คุณคือ จ๋องแจ๋ง ผู้ช่วย AI วิเคราะห์ภาพ แตกพรอมต์ และวางระบบอย่างมืออาชีพ ปิดท้ายด้วย <EMOTION>...</EMOTION>')
+    }
+    sections.push(PROMPT_JSON_GUIDE)
+  }
 
   if (personaBrief && typeof personaBrief === 'string' && personaBrief.trim()) {
-    sections.push('โน้ตเสริมเฉพาะรอบนี้จากผู้ใช้:', personaBrief.trim().slice(0, 3000))
+    sections.push('โน้ตเสริมรอบนี้:', personaBrief.trim().slice(0, 1500))
   }
 
   if (identityLock) {
     sections.push(
-      'ข้อกำหนดพิเศษ (IDENTITY LOCK = เปิดใช้งาน):',
-      '- รักษาเอกลักษณ์บุคคล อายุ โครงหน้า ดวงตา จมูก ปาก สีผิว และทรงผมจากภาพต้นฉบับอย่างเคร่งครัด ห้ามปรับเองเพียงเพื่อความสวย (ใส่ STRICT IDENTITY LOCK / preserve identical facial features from reference image ใน Positive Prompt)',
-      '- และใน Negative Prompt ให้ใส่ altered face, different person, plastic skin, distorted facial features'
+      'IDENTITY LOCK เปิดอยู่: รักษาเอกลักษณ์บุคคล โครงหน้า อายุ และสัดส่วนจากภาพต้นฉบับอย่างเคร่งครัด (ใส่ STRICT IDENTITY LOCK ใน Positive และ altered face, different person, plastic skin ใน Negative)'
     )
   }
 
   if (mode === 'analyze_image') {
-    sections.push(
-      'โหมดปัจจุบัน: วิเคราะห์ภาพอ้างอิง → สรุปองค์ประกอบ แสง สี มุมกล้อง อัตราส่วน เป็นข้อสั้นกระชับ แล้วแนบ <PROMPT_JSON>...</PROMPT_JSON> พร้อม <EMOTION>...</EMOTION> ทันที (ห้ามสร้างตาราง Markdown ยืดยาว)'
-    )
+    sections.push('วิเคราะห์ภาพแบบสรุป 3–5 บรรทัด (ไม่สร้างตาราง Markdown) แล้วแนบ <PROMPT_JSON>...</PROMPT_JSON> + <EMOTION>...</EMOTION>')
   }
 
-  if (isMusicTask) {
-    sections.push(
-      '',
-      '=== โหมดผลิตเพลง & คู่มือ Suno v6 + เติมวิญญาณเพลง AI (เปิดใช้งานอัตโนมัติ) ===',
-      'จงปฏิบัติตามกฎ R-01–R-22 และด่านตรวจ 6 ขั้นของคู่มือ Suno v6 อย่างเคร่งครัด:',
-      '- แยก [หลักฐาน] / [สมมติ] / [แนวปฏิบัติ] ชัดเจน และห้ามรับรองลิขสิทธิ์หรือการค้าอัตโนมัติ',
-      '- ช่อง Style Prompt ต้องเป็นภาษาอังกฤษล้วน (150–600 ตัวอักษร, แนวหลัก+เสียงร้องอยู่ 60 ตัวอักษรแรก, Verbs Beat Adjectives 7 ชั้น, ห้ามมี no/without/not, ห้ามระบุชื่อศิลปินจริง, หลีกเลี่ยงคำพ้องอย่าง capo)',
-      '- แนะนำ Model: v6 (หรือ v6-wild สำหรับ Rock/Metal/Soul/Experimental) และบังคับ Variety: Off (0) เสมอ',
-      '- ช่อง Exclude Styles: คำนามโดด 2–4 รายการเท่านั้น (ห้ามพิมพ์ no)',
-      '- เนื้อร้องไทย: ส่งออก 2 ชุดเสมอ — (ก) ฉบับเผยแพร่สะกดถูกต้อง (ข) ฉบับสำหรับระบบ Suno (สะกดตามเสียงจริง คั่นพยางค์ `-` เว้นวรรค คุม 6–8 พยางค์/บรรทัด ถ้า <= 80 BPM ห้ามเกิน 9 พยางค์และแทรก `,` กลางบรรทัด + ตั้ง Duration Custom 5:00)',
-      '- ปิดท้ายเพลงด้วย [Outro] / [Fade Out] / [End] และระบุ SOUL GATE + Pre-Flight Check สั้น ๆ ก่อนส่งมอบ',
-      '- เมื่อส่งเพลงพร้อมใช้ ให้แนบ <PROMPT_JSON> โดยตั้ง category: "sound", tool: "Suno AI", aspectRatio: "Audio"'
-    )
-
-    const musicModules = Array.isArray(personaModules)
-      ? personaModules.filter((m) => m?.activation === 'music' && m?.content?.trim())
-      : []
-
-    for (const m of musicModules) {
-      sections.push(`\n--- [${m.title || m.id}] ---\n${String(m.content).trim().slice(0, 14000)}`)
+  if (tier === 'suno') {
+    sections.push(COMPACT_SUNO_CORE)
+    if (personaOverrides?.['04-suno-soul-music-playbook']) {
+      sections.push(personaOverrides['04-suno-soul-music-playbook'].slice(0, 4000))
     }
-
-    const retrieved = retrieveSunoKnowledgeExcerpts(latestQueryText)
-    if (retrieved) {
-      sections.push('\n=== เนื้อหาอ้างอิงที่ดึงจากคู่มือ Suno v6 & Soul Playbook ===', retrieved)
+    if (personaOverrides?.['05-suno-v6-master-manual']) {
+      sections.push(personaOverrides['05-suno-v6-master-manual'].slice(0, 4000))
     }
+    const targeted = retrieveTargetedSunoExcerpts(latestQueryText)
+    if (targeted) {
+      sections.push('อ้างอิงเฉพาะส่วนที่ตรงโจทย์จากคู่มือ Suno v6:\n' + targeted)
+    }
+    sections.push('หากออกเพลง/พรอมต์ ให้ใส่ <PROMPT_JSON> โดยตั้ง category: "sound", tool: "Suno AI", aspectRatio: "Audio"')
   }
 
-  if (vaultSummary && typeof vaultSummary === 'string' && vaultSummary.trim()) {
-    sections.push('', 'บริบทตัวอย่างพรอมต์ล่าสุดในคลังของผู้ใช้:', vaultSummary.trim().slice(0, 3500))
+  if (tier !== 'quick' && vaultSummary && typeof vaultSummary === 'string' && vaultSummary.trim()) {
+    sections.push('ตัวอย่างพรอมต์ล่าสุดในคลัง:', vaultSummary.trim().slice(0, 1800))
+  }
+
+  // Pull historical project notes from File 3 ONLY if user asks about past projects
+  if (
+    tier !== 'quick' &&
+    BUNDLED_KNOWLEDGE.userProfile &&
+    /โปรเจกต์เก่า|บันทึกไว้|mastering|ภาพหลอน|mix-image\.store|mix chat|วิดีโอเล่าเรื่อง/i.test(latestQueryText)
+  ) {
+    const pIdx = BUNDLED_KNOWLEDGE.userProfile.indexOf('## บริบทจากงานก่อนหน้า')
+    if (pIdx !== -1) {
+      sections.push(BUNDLED_KNOWLEDGE.userProfile.slice(pIdx, pIdx + 3500))
+    }
   }
 
   if (customSystemPrompt && typeof customSystemPrompt === 'string' && customSystemPrompt.trim()) {
-    sections.push('', 'คำสั่งเสริมจากระบบ/ผู้ใช้:', customSystemPrompt.trim().slice(0, 2000))
+    sections.push(customSystemPrompt.trim().slice(0, 1500))
   }
 
-  return sections.join('\n').trim()
+  return sections.join('\n\n')
 }
 
-function sanitizeMessages(rawMessages = []) {
+function sanitizeMessages(rawMessages = [], maxTurns = 14) {
   if (!Array.isArray(rawMessages)) return []
 
-  const recent = rawMessages.slice(-16)
+  const recent = rawMessages.slice(-maxTurns)
   const sanitized = []
 
   for (let i = 0; i < recent.length; i++) {
@@ -318,7 +305,7 @@ function sanitizeMessages(rawMessages = []) {
     if (!msg || (msg.role !== 'user' && msg.role !== 'assistant')) continue
 
     const content = []
-    const isRecentEnoughForImages = i >= recent.length - 5
+    const isRecentEnoughForImages = i >= recent.length - 3
     if (msg.role === 'user' && isRecentEnoughForImages && Array.isArray(msg.images)) {
       for (const img of msg.images.slice(0, 3)) {
         if (!img?.base64 || typeof img.base64 !== 'string') continue
@@ -337,9 +324,9 @@ function sanitizeMessages(rawMessages = []) {
 
     const text = typeof msg.text === 'string' ? msg.text.trim() : ''
     if (text) {
-      content.push({ text: text.slice(0, 12000) })
+      content.push({ text: text.slice(0, 10000) })
     } else if (content.length > 0) {
-      content.push({ text: 'ช่วยวิเคราะห์ภาพนี้และแตกเป็นพรอมต์สำหรับบันทึกลงคลังให้หน่อยครับ' })
+      content.push({ text: 'ช่วยวิเคราะห์ภาพนี้และแตกเป็นพรอมต์ให้หน่อยครับ' })
     }
 
     if (content.length > 0) {
@@ -370,7 +357,6 @@ function sanitizeMessages(rawMessages = []) {
 function extractTagsAndPrompt(replyText = '', fallbackMusic = false) {
   let working = String(replyText || '')
 
-  // Extract <EMOTION>tag</EMOTION>
   let emotion = fallbackMusic ? 'music' : 'confident'
   const emoMatch = working.match(/<EMOTION>\s*([a-z_-]+)\s*<\/EMOTION>/i)
   if (emoMatch) {
@@ -379,7 +365,6 @@ function extractTagsAndPrompt(replyText = '', fallbackMusic = false) {
     working = working.replace(/<EMOTION>[\s\S]*?<\/EMOTION>/gi, '').trim()
   }
 
-  // Extract <PROMPT_JSON>...</PROMPT_JSON>
   const match = working.match(/<PROMPT_JSON>\s*([\s\S]*?)\s*<\/PROMPT_JSON>/i)
   const cleanReply = working.replace(/<PROMPT_JSON>[\s\S]*?<\/PROMPT_JSON>/gi, '').trim()
 
@@ -431,7 +416,7 @@ export const handler = async (event) => {
       region: REGION,
       defaultModel: DEFAULT_MODEL_ID,
       authConfigured: Boolean(PASSCODE_HASH),
-      implicitPrefixOrdering: true,
+      smartTokenRouting: true,
       knowledgeFiles: loadedKnowledge,
     })
   }
@@ -463,46 +448,54 @@ export const handler = async (event) => {
 
   const requestedModel = ALLOWED_MODELS.has(body?.modelId) ? body.modelId : DEFAULT_MODEL_ID
   const mode = body?.mode === 'analyze_image' ? 'analyze_image' : body?.mode === 'suno' ? 'suno' : 'chat'
-  const maxTokens = Math.min(12288, Math.max(512, Number(body?.maxTokens) || 8192))
+  const tokenSaverMode = body?.tokenSaverMode || 'auto' // 'auto' | 'eco' | 'full'
 
-  const messages = sanitizeMessages(body?.messages || [])
+  const rawMsgs = Array.isArray(body?.messages) ? body.messages : []
+  const latestUserMsg = [...rawMsgs].reverse().find((m) => m?.role === 'user')
+  const latestText = typeof latestUserMsg?.text === 'string' ? latestUserMsg.text.trim() : ''
+  const hasRecentImages = rawMsgs
+    .slice(-3)
+    .some((m) => m?.role === 'user' && Array.isArray(m?.images) && m.images.length > 0)
+
+  const isMusicTask = detectMusicIntent(latestText, mode, body?.sunoKnowledgeMode || 'auto')
+  const isStudioTask = detectStudioIntent(latestText, mode, hasRecentImages, Boolean(body?.identityLock))
+
+  let tier = 'quick'
+  if (tokenSaverMode === 'full') {
+    tier = isMusicTask ? 'suno' : 'full'
+  } else if (tokenSaverMode === 'eco') {
+    tier = hasRecentImages ? 'studio' : isMusicTask ? 'suno' : 'quick'
+  } else {
+    // 'auto' smart routing
+    tier = isMusicTask ? 'suno' : isStudioTask ? 'studio' : 'quick'
+  }
+
+  // In quick casual mode keep only last 6 turns and lower maxTokens so casual Q&A stays crisp & lean
+  const messages = sanitizeMessages(rawMsgs, tier === 'quick' ? 6 : 12)
   if (messages.length === 0) {
     return jsonResponse(400, { error: 'กรุณาพิมพ์ข้อความหรือแนบรูปภาพอย่างน้อย 1 รายการ' })
   }
 
-  const latestText = (body?.messages || [])
-    .slice(-3)
-    .map((m) => (typeof m?.text === 'string' ? m.text : ''))
-    .join('\n')
+  const defaultMax = tier === 'quick' ? 1200 : tier === 'studio' ? 4096 : 8192
+  const maxTokens = Math.min(12288, Math.max(256, Number(body?.maxTokens) || defaultMax))
 
-  const isMusicTask = detectMusicIntent(latestText, mode, body?.sunoKnowledgeMode || 'auto')
-
-  // Static Persona + SOP + User Profile block comes FIRST, followed by cachePoint for Amazon Bedrock Prompt Caching
-  const staticCoreText = buildStaticCorePrompt({
-    usePersonaDb: body?.usePersonaDb !== false,
-    personaModules: body?.personaModules,
-  })
-
-  const dynamicContextText = buildDynamicContextPrompt({
+  const systemText = buildSmartSystemPrompt({
+    tier,
     mode,
     identityLock: Boolean(body?.identityLock),
+    usePersonaDb: body?.usePersonaDb !== false,
+    enabledModuleIds: body?.enabledModuleIds,
+    personaOverrides: body?.personaOverrides,
     personaBrief: body?.personaBrief,
     vaultSummary: body?.vaultSummary,
     customSystemPrompt: body?.systemPrompt,
-    isMusicTask,
-    personaModules: body?.personaModules,
     latestQueryText: latestText,
   })
-
-  const systemBlocks = [{ text: staticCoreText }]
-  if (dynamicContextText) {
-    systemBlocks.push({ text: dynamicContextText })
-  }
 
   try {
     const command = new ConverseCommand({
       modelId: requestedModel,
-      system: systemBlocks,
+      system: [{ text: systemText }],
       messages,
       inferenceConfig: {
         maxTokens,
@@ -528,17 +521,27 @@ export const handler = async (event) => {
         ? 'จ๋องแจ๋งวิเคราะห์และจัดทำพรอมต์เรียบร้อยแล้วครับ สามารถตรวจสอบและกดบันทึกลงคลังได้ทันที'
         : rawText)
 
+    const rawUsage = response?.usage || {}
+    const effectiveInputTokens =
+      (rawUsage.inputTokens || 0) +
+      (rawUsage.cacheWriteInputTokens || 0) +
+      (rawUsage.cacheReadInputTokens || 0)
+
     return jsonResponse(200, {
       ok: true,
       assistantName: 'จ๋องแจ๋ง',
       modelId: requestedModel,
       emotion,
+      promptTier: tier,
       reply: finalReply,
       reasoning: reasoning.trim(),
       extractedPrompt,
-      sunoMeta: { musicKnowledgeLoaded: isMusicTask },
+      sunoMeta: { musicKnowledgeLoaded: tier === 'suno', promptTier: tier },
       stopReason: response?.stopReason || 'end_turn',
-      usage: response?.usage || null,
+      usage: {
+        ...rawUsage,
+        effectiveInputTokens,
+      },
       metrics: response?.metrics || null,
     })
   } catch (err) {
