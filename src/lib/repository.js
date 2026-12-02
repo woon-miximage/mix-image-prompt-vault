@@ -7,6 +7,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore'
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import { db, storage } from './firebase'
@@ -665,4 +666,276 @@ export const loadCloudPersonaModules = async (defaultModules = []) => {
   }
 
   return Array.from(existingMap.values()).sort((a, b) => a.order - b.order)
+}
+
+// =====================================================================
+// JongJang AI Chat Archive & Rolling Memory — Firestore & Local Mirror
+// =====================================================================
+
+const CHATS_COLLECTION = 'jongjang_chats'
+const LOCAL_CHAT_SESSIONS_KEY = 'mix-image-prompt-vault.chat-sessions.v1'
+const LOCAL_CHAT_MSGS_PREFIX = 'mix-image-prompt-vault.chat-msgs.'
+
+export const shrinkDataUrlForArchive = (dataUrl, maxSide = 360) =>
+  new Promise((resolve) => {
+    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+      resolve(dataUrl || '')
+      return
+    }
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const maxDim = Math.max(img.naturalWidth || 1, img.naturalHeight || 1)
+        const scale = Math.min(1, maxSide / maxDim)
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        resolve(canvas.toDataURL('image/jpeg', 0.68))
+      } catch {
+        resolve('')
+      }
+    }
+    img.onerror = () => resolve('')
+    img.src = dataUrl
+  })
+
+export const buildRollingSessionSummary = (messages = [], windowSize = 4) => {
+  const valid = (Array.isArray(messages) ? messages : []).filter((m) => !m?.isError)
+  if (valid.length <= windowSize) return ''
+
+  const older = valid.slice(0, Math.max(0, valid.length - windowSize))
+  const userTopics = older
+    .filter((m) => m.role === 'user' && m.text)
+    .slice(-4)
+    .map((m) => String(m.text).replace(/\s+/g, ' ').trim().slice(0, 90))
+
+  const latestExtracted = [...older]
+    .reverse()
+    .find((m) => m.role === 'assistant' && m.extractedPrompt)?.extractedPrompt
+
+  const parts = []
+  if (userTopics.length > 0) {
+    parts.push(`หัวข้อ/คำสั่งก่อนหน้า: ${userTopics.join(' → ')}`)
+  }
+  if (latestExtracted) {
+    parts.push(
+      `พรอมต์ล่าสุดก่อนหน้า: "${latestExtracted.title || '-'}" (${latestExtracted.category || 'main'} | ${latestExtracted.tool || 'AI'}) -> ${String(latestExtracted.promptText || '').replace(/\s+/g, ' ').slice(0, 220)}`
+    )
+  } else {
+    const lastAssistant = [...older].reverse().find((m) => m.role === 'assistant' && m.text)
+    if (lastAssistant) {
+      parts.push(`ข้อสรุปล่าสุดก่อนหน้า: ${String(lastAssistant.text).replace(/\s+/g, ' ').slice(0, 180)}`)
+    }
+  }
+  return parts.join('\n').slice(0, 850)
+}
+
+const normalizeChatSession = (id, data = {}) => ({
+  id,
+  title: data.title || 'แชทใหม่กับจ๋องแจ๋ง',
+  preview: data.preview || '',
+  rollingSummary: data.rollingSummary || '',
+  messageCount: Number(data.messageCount) || 0,
+  totalTokens: Number(data.totalTokens) || 0,
+  lastEmotion: data.lastEmotion || 'greeting',
+  createdAt: asDateValue(data.created_at || data.createdAt),
+  updatedAt: asDateValue(data.updated_at || data.updatedAt || data.created_at),
+})
+
+const normalizeChatMessage = (id, data = {}) => ({
+  id,
+  role: data.role === 'user' ? 'user' : 'assistant',
+  text: data.text || '',
+  emotion: data.emotion || '',
+  reasoning: data.reasoning || '',
+  extractedPrompt: data.extractedPrompt || null,
+  sunoMeta: data.sunoMeta || null,
+  promptTier: data.promptTier || '',
+  modelId: data.modelId || '',
+  usage: data.usage || null,
+  latencyMs: data.latencyMs || null,
+  images: Array.isArray(data.images) ? data.images : [],
+  createdAt: asDateValue(data.created_at || data.createdAt),
+})
+
+export const readLocalChatSessions = () => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LOCAL_CHAT_SESSIONS_KEY) || '[]')
+    return Array.isArray(parsed)
+      ? parsed.map((s) => normalizeChatSession(s.id, s)).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
+      : []
+  } catch {
+    return []
+  }
+}
+
+export const writeLocalChatSessions = (sessions = []) => {
+  try {
+    localStorage.setItem(LOCAL_CHAT_SESSIONS_KEY, JSON.stringify(sessions.slice(0, 30)))
+  } catch {
+    // ignore storage quota
+  }
+}
+
+export const readLocalChatMessages = (sessionId) => {
+  if (!sessionId) return []
+  try {
+    const parsed = JSON.parse(localStorage.getItem(`${LOCAL_CHAT_MSGS_PREFIX}${sessionId}`) || '[]')
+    return Array.isArray(parsed)
+      ? parsed.map((m) => normalizeChatMessage(m.id, m)).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+      : []
+  } catch {
+    return []
+  }
+}
+
+export const writeLocalChatMessages = (sessionId, messages = []) => {
+  if (!sessionId) return
+  try {
+    const trimmed = messages.slice(-40).map((m, idx, arr) => ({
+      ...m,
+      // Keep full image preview only on latest 4 messages in localStorage cache
+      images:
+        Array.isArray(m.images) && m.images.length
+          ? m.images.map((im) => ({
+              format: im.format || 'jpeg',
+              thumbUrl: im.thumbUrl || im.vaultThumb || (idx >= arr.length - 4 ? im.dataUrl : ''),
+              vaultThumb: im.vaultThumb || im.thumbUrl || '',
+              ...(idx >= arr.length - 4 && im.dataUrl ? { dataUrl: im.dataUrl } : {}),
+            }))
+          : [],
+    }))
+    localStorage.setItem(`${LOCAL_CHAT_MSGS_PREFIX}${sessionId}`, JSON.stringify(trimmed))
+  } catch {
+    // ignore quota error
+  }
+}
+
+export const loadCloudChatSessions = async () => {
+  const fetchOp = getDocs(collection(db, CHATS_COLLECTION)).then((snap) =>
+    snap.docs
+      .map((d) => normalizeChatSession(d.id, d.data()))
+      .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
+      .slice(0, 40)
+  )
+  const timeoutOp = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('Cloud chat sessions timeout')), 5000)
+  )
+  return await Promise.race([fetchOp, timeoutOp])
+}
+
+export const loadCloudChatMessages = async (sessionId) => {
+  if (!sessionId) return []
+  const fetchOp = getDocs(collection(db, CHATS_COLLECTION, sessionId, 'messages')).then((snap) =>
+    snap.docs
+      .map((d) => normalizeChatMessage(d.id, d.data()))
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+  )
+  const timeoutOp = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('Cloud chat messages timeout')), 5000)
+  )
+  return await Promise.race([fetchOp, timeoutOp])
+}
+
+export const saveCloudChatTurn = async ({ session, newMessages = [], allMessages = [] }) => {
+  if (!session?.id) return
+  const validAll = allMessages.filter((m) => !m?.isError)
+  const firstUser = validAll.find((m) => m.role === 'user' && m.text)
+  const lastMsg = validAll[validAll.length - 1]
+  const totalTokens = validAll.reduce((acc, m) => acc + (Number(m?.usage?.totalTokens) || 0), 0)
+  const derivedTitle =
+    session.title && session.title !== 'แชทใหม่กับจ๋องแจ๋ง'
+      ? session.title
+      : firstUser?.text
+      ? String(firstUser.text).replace(/\s+/g, ' ').trim().slice(0, 56)
+      : 'แชทกับจ๋องแจ๋ง'
+
+  const rollingSummary = buildRollingSessionSummary(validAll, 4)
+  const preview = lastMsg?.text
+    ? String(lastMsg.text).replace(/\s+/g, ' ').trim().slice(0, 110)
+    : session.preview || ''
+
+  // Persist compact message docs into subcollection first
+  for (const msg of newMessages) {
+    if (!msg?.id || msg.isError) continue
+    const archiveImages = []
+    if (Array.isArray(msg.images)) {
+      for (const im of msg.images.slice(0, 3)) {
+        const thumbUrl =
+          im.thumbUrl || (await shrinkDataUrlForArchive(im.vaultThumb || im.dataUrl, 360))
+        if (thumbUrl) {
+          archiveImages.push({ format: im.format || 'jpeg', thumbUrl })
+        }
+      }
+    }
+
+    await setDoc(
+      doc(db, CHATS_COLLECTION, session.id, 'messages', msg.id),
+      {
+        role: msg.role,
+        text: String(msg.text || '').slice(0, 40000),
+        emotion: msg.emotion || '',
+        reasoning: String(msg.reasoning || '').slice(0, 20000),
+        extractedPrompt: msg.extractedPrompt || null,
+        sunoMeta: msg.sunoMeta || null,
+        promptTier: msg.promptTier || '',
+        modelId: msg.modelId || '',
+        usage: msg.usage || null,
+        latencyMs: msg.latencyMs || null,
+        images: archiveImages,
+        createdAt: msg.createdAt || new Date().toISOString(),
+        created_at: serverTimestamp(),
+      },
+      { merge: true }
+    )
+  }
+
+  // Update session header doc
+  await setDoc(
+    doc(db, CHATS_COLLECTION, session.id),
+    {
+      title: derivedTitle,
+      preview,
+      rollingSummary,
+      messageCount: validAll.length,
+      totalTokens,
+      lastEmotion: [...validAll].reverse().find((m) => m.emotion)?.emotion || 'greeting',
+      createdAt: session.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      updated_at: serverTimestamp(),
+    },
+    { merge: true }
+  )
+
+  return {
+    ...session,
+    title: derivedTitle,
+    preview,
+    rollingSummary,
+    messageCount: validAll.length,
+    totalTokens,
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+export const deleteCloudChatSession = async (sessionId) => {
+  if (!sessionId) return
+  try {
+    localStorage.removeItem(`${LOCAL_CHAT_MSGS_PREFIX}${sessionId}`)
+    const rest = readLocalChatSessions().filter((s) => s.id !== sessionId)
+    writeLocalChatSessions(rest)
+  } catch {
+    // ignore
+  }
+  try {
+    const msgsSnap = await getDocs(collection(db, CHATS_COLLECTION, sessionId, 'messages'))
+    const batch = writeBatch(db)
+    msgsSnap.docs.forEach((d) => batch.delete(d.ref))
+    batch.delete(doc(db, CHATS_COLLECTION, sessionId))
+    await batch.commit()
+  } catch (err) {
+    console.warn('deleteCloudChatSession error:', err)
+  }
 }

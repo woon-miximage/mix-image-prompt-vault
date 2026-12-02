@@ -5,10 +5,19 @@ import {
   JONGJANG_EMOTIONS,
 } from '../data/defaultPersonaDb'
 import {
+  buildRollingSessionSummary,
+  deleteCloudChatSession,
   fileToLocalPreview,
+  loadCloudChatMessages,
+  loadCloudChatSessions,
   loadCloudPersonaModules,
+  readLocalChatMessages,
+  readLocalChatSessions,
   readLocalPersonaModules,
+  saveCloudChatTurn,
   saveCloudPersonaModule,
+  writeLocalChatMessages,
+  writeLocalChatSessions,
   writeLocalPersonaModules,
 } from '../lib/repository'
 
@@ -18,6 +27,9 @@ const STORAGE_PASSCODE_KEY = 'mix_kimi_passcode_v1'
 const STORAGE_MODEL_KEY = 'mix_kimi_model_v1'
 const STORAGE_PERSONA_KEY = 'mix_kimi_persona_v1'
 const STORAGE_CHAT_KEY = 'mix_kimi_chat_history_v1'
+const STORAGE_ACTIVE_SESSION_KEY = 'mix_jongjang_active_session_v1'
+
+const createSessionId = () => `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
 const KIMI_MODELS = [
   { id: 'global.moonshotai.kimi-k3.1', label: 'จ๋องแจ๋ง • Kimi K3.1 (Vision + Reasoning)' },
@@ -236,10 +248,26 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
   const [showSettings, setShowSettings] = useState(false)
   const [showPersonaDrawer, setShowPersonaDrawer] = useState(false)
+  const [showHistoryDrawer, setShowHistoryDrawer] = useState(false)
   const [healthStatus, setHealthStatus] = useState('idle')
   const [healthNote, setHealthNote] = useState('')
 
-  const [chatMessages, setChatMessages] = useState(() => readSavedChat())
+  const [activeSessionId, setActiveSessionId] = useState(() => {
+    const saved = readStorage(STORAGE_ACTIVE_SESSION_KEY, '')
+    if (saved) return saved
+    const fresh = createSessionId()
+    writeStorage(STORAGE_ACTIVE_SESSION_KEY, fresh)
+    return fresh
+  })
+  const [chatSessions, setChatSessions] = useState(() => readLocalChatSessions())
+  const [chatSyncStatus, setChatSyncStatus] = useState('syncing') // 'syncing' | 'cloud' | 'saving' | 'local'
+  const [loadingSessionId, setLoadingSessionId] = useState('')
+
+  const [chatMessages, setChatMessages] = useState(() => {
+    const sid = readStorage(STORAGE_ACTIVE_SESSION_KEY, '')
+    const sessionMsgs = sid ? readLocalChatMessages(sid) : []
+    return sessionMsgs.length > 0 ? sessionMsgs : readSavedChat()
+  })
   const [draftText, setDraftText] = useState('')
   const [attachedImages, setAttachedImages] = useState([])
   const [isDragOver, setIsDragOver] = useState(false)
@@ -251,7 +279,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   const fileInputRef = useRef(null)
   const chatEndRef = useRef(null)
 
-  // Initial sync of 5 Persona & Suno Knowledge modules with Firestore
+  // Sync Persona DB + Firebase Chat Archive sessions on mount
   useEffect(() => {
     let cancelled = false
     const syncPersonaDb = async () => {
@@ -268,7 +296,51 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         if (!cancelled) setPersonaSyncStatus('local')
       }
     }
+
+    const syncChatArchive = async () => {
+      setChatSyncStatus('syncing')
+      try {
+        const cloudSessions = await loadCloudChatSessions()
+        if (cancelled) return
+
+        // If user has legacy/local messages on activeSessionId not yet backed up to cloud, migrate them cleanly
+        const currentLocal = readLocalChatMessages(activeSessionId)
+        const legacyLocal = currentLocal.length > 0 ? currentLocal : readSavedChat()
+        const validLocal = legacyLocal.filter((m) => !m.isError)
+        const existsInCloud = cloudSessions.some((s) => s.id === activeSessionId)
+
+        if (!existsInCloud && validLocal.length > 0) {
+          const migratedHeader = await saveCloudChatTurn({
+            session: { id: activeSessionId, createdAt: validLocal[0]?.createdAt || new Date().toISOString() },
+            newMessages: validLocal,
+            allMessages: validLocal,
+          })
+          if (!cancelled && migratedHeader) {
+            const merged = [migratedHeader, ...cloudSessions]
+            setChatSessions(merged)
+            writeLocalChatSessions(merged)
+            writeLocalChatMessages(activeSessionId, validLocal)
+          }
+        } else {
+          setChatSessions(cloudSessions)
+          writeLocalChatSessions(cloudSessions)
+          if (existsInCloud) {
+            const cloudMsgs = await loadCloudChatMessages(activeSessionId)
+            if (!cancelled && cloudMsgs.length >= validLocal.length && cloudMsgs.length > 0) {
+              setChatMessages(cloudMsgs)
+              writeLocalChatMessages(activeSessionId, cloudMsgs)
+            }
+          }
+        }
+        if (!cancelled) setChatSyncStatus('cloud')
+      } catch (err) {
+        console.warn('Chat Archive Firestore sync fallback to local:', err)
+        if (!cancelled) setChatSyncStatus('local')
+      }
+    }
+
     syncPersonaDb()
+    syncChatArchive()
     return () => {
       cancelled = true
     }
@@ -276,7 +348,14 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
   useEffect(() => {
     saveChatSafely(chatMessages)
-  }, [chatMessages])
+    if (activeSessionId) {
+      writeLocalChatMessages(activeSessionId, chatMessages)
+    }
+  }, [chatMessages, activeSessionId])
+
+  useEffect(() => {
+    if (activeSessionId) writeStorage(STORAGE_ACTIVE_SESSION_KEY, activeSessionId)
+  }, [activeSessionId])
 
   useEffect(() => {
     writeStorage(STORAGE_MODEL_KEY, modelId)
@@ -606,7 +685,10 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
     try {
       const cleanHistory = nextHistory.filter((m) => !m.isError)
-      const payloadMessages = cleanHistory.slice(-12).map((m) => ({
+      // Full history lives in Firebase Firestore; API receives only short window + compact rollingSummary
+      const windowSize = tokenSaverMode === 'full' ? 12 : 4
+      const sessionSummary = buildRollingSessionSummary(cleanHistory, windowSize)
+      const payloadMessages = cleanHistory.slice(-windowSize).map((m) => ({
         role: m.role,
         text: m.text,
         images:
@@ -651,6 +733,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           enabledModuleIds,
           personaOverrides,
           personaBrief: usePersonaDb ? personaBrief : '',
+          sessionSummary,
           vaultSummary,
           messages: payloadMessages,
         }),
@@ -679,9 +762,33 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         createdAt: new Date().toISOString(),
       }
 
-      setChatMessages((curr) => [...curr, assistantMsg])
+      const updatedMessages = [...nextHistory, assistantMsg]
+      setChatMessages(updatedMessages)
       setHealthStatus('ready')
       setHealthNote('เชื่อมต่อ AWS Bedrock สำเร็จ')
+
+      // Back up new user + assistant messages to Firebase Firestore asynchronously
+      const existingSess = chatSessions.find((s) => s.id === activeSessionId) || {
+        id: activeSessionId,
+        createdAt: userMsg.createdAt,
+      }
+      setChatSyncStatus('saving')
+      saveCloudChatTurn({
+        session: existingSess,
+        newMessages: [userMsg, assistantMsg],
+        allMessages: updatedMessages,
+      })
+        .then((savedSession) => {
+          if (savedSession) {
+            setChatSessions((prev) => {
+              const merged = [savedSession, ...prev.filter((s) => s.id !== savedSession.id)]
+              writeLocalChatSessions(merged)
+              return merged
+            })
+          }
+          setChatSyncStatus('cloud')
+        })
+        .catch(() => setChatSyncStatus('local'))
     } catch (err) {
       const errMsg = err?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ AWS'
       setChatMessages((curr) => [
@@ -760,6 +867,49 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     })
   }
 
+  const handleStartNewChat = () => {
+    const nextId = createSessionId()
+    setActiveSessionId(nextId)
+    setChatMessages([])
+    setAttachedImages([])
+    setOpenReasoningIds(new Set())
+    setShowHistoryDrawer(false)
+    flash?.('เริ่มห้องแชทใหม่แล้ว (แชทเดิมยังถูกสำรองไว้ใน Firebase คลังแชท)')
+  }
+
+  const handleSelectSession = async (sess) => {
+    if (!sess?.id || loadingSessionId) return
+    setLoadingSessionId(sess.id)
+    const cached = readLocalChatMessages(sess.id)
+    setActiveSessionId(sess.id)
+    if (cached.length > 0) setChatMessages(cached)
+    try {
+      const cloudMsgs = await loadCloudChatMessages(sess.id)
+      if (cloudMsgs.length > 0) {
+        setChatMessages(cloudMsgs)
+        writeLocalChatMessages(sess.id, cloudMsgs)
+      }
+      setChatSyncStatus('cloud')
+    } catch {
+      if (cached.length === 0) flash?.('ไม่พบข้อความหรือขาดการเชื่อมต่อ Cloud')
+    } finally {
+      setLoadingSessionId('')
+      setShowHistoryDrawer(false)
+    }
+  }
+
+  const handleDeleteSession = async (sessId, e) => {
+    e?.stopPropagation()
+    setChatSessions((prev) => prev.filter((s) => s.id !== sessId))
+    await deleteCloudChatSession(sessId)
+    if (sessId === activeSessionId) {
+      const freshId = createSessionId()
+      setActiveSessionId(freshId)
+      setChatMessages([])
+    }
+    flash?.('ลบห้องแชทออกจากคลัง Firebase แล้ว')
+  }
+
   const toggleReasoning = (id) => {
     setOpenReasoningIds((prev) => {
       const next = new Set(prev)
@@ -788,12 +938,12 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
               <span className={`kimi-conn-pill status-${healthStatus}`}>
                 {passcode ? (healthStatus === 'ready' ? 'พร้อมใช้งาน' : 'ตั้งรหัสแล้ว') : 'รอใส่รหัสเชื่อมต่อ'}
               </span>
-              <span className={`kimi-conn-pill ${personaSyncStatus === 'cloud' ? 'status-ready' : ''}`}>
-                {personaSyncStatus === 'cloud'
-                  ? `Persona ${enabledPersonaCount}/5`
-                  : personaSyncStatus === 'syncing'
-                  ? 'กำลังซิงค์...'
-                  : `Local ${enabledPersonaCount}/5`}
+              <span className={`kimi-conn-pill ${chatSyncStatus === 'cloud' ? 'status-ready' : ''}`}>
+                {chatSyncStatus === 'cloud'
+                  ? `☁️ แชทซิงค์ Firebase (${chatSessions.length})`
+                  : chatSyncStatus === 'saving'
+                  ? 'กำลังแบคอัพ...'
+                  : '☁️ แชทออฟไลน์'}
               </span>
             </div>
             <h2>จ๋องแจ๋ง AI Studio</h2>
@@ -819,12 +969,22 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
           <button
             type="button"
+            className={`kimi-top-btn ${showHistoryDrawer ? 'active' : ''}`}
+            onClick={() => setShowHistoryDrawer((p) => !p)}
+            title="เปิดคลังประวัติแชทที่แบคอัพไว้บน Firebase Firestore"
+          >
+            <ThreeDIcon name="07_history" size={18} />
+            <span>คลังแชท ({chatSessions.length})</span>
+          </button>
+
+          <button
+            type="button"
             className={`kimi-top-btn ${showPersonaDrawer ? 'active' : ''}`}
             onClick={() => setShowPersonaDrawer((p) => !p)}
             title="จัดการฐานข้อมูล Persona & คู่มือ Suno v6 และ 20 ท่าทางอารมณ์"
           >
             <ThreeDIcon name="81_mascot-greeting" size={20} />
-            <span>ฐานข้อมูล Persona ({enabledPersonaCount}/5)</span>
+            <span>Persona ({enabledPersonaCount}/5)</span>
           </button>
 
           <button
@@ -840,19 +1000,86 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           {chatMessages.length > 0 && (
             <button
               type="button"
-              className="kimi-top-btn danger"
-              onClick={() => {
-                setChatMessages([])
-                flash?.('ล้างประวัติสนทนาและเริ่มแชทใหม่กับจ๋องแจ๋งแล้ว')
-              }}
-              title="เริ่มแชทใหม่ (ล้างความจำรอบนี้)"
+              className="kimi-top-btn"
+              onClick={handleStartNewChat}
+              title="เริ่มห้องใหม่แบบ 0 tokens โดยยังเก็บห้องเก่าไว้ใน Firebase"
             >
               <ThreeDIcon name="78_utility-refresh" size={18} />
-              <span>แชทใหม่</span>
+              <span>+ ห้องใหม่</span>
             </button>
           )}
         </div>
       </div>
+
+      {/* 1b. Firebase Chat Archive Drawer */}
+      {showHistoryDrawer && (
+        <div className="kimi-config-card jongjang-history-card">
+          <div className="kimi-config-head">
+            <div>
+              <strong>🕒 คลังแชทที่แบคอัพไว้บน Firebase Firestore ({chatSessions.length} ห้อง)</strong>
+              <span>
+                ประวัติเต็มทุกห้องเก็บบน Cloud ปลอดภัย — เวลาคุยต่อ ระบบส่งให้โมเดลเฉพาะ 4 ข้อความล่าสุด + สรุปย่อเพื่อประหยัดโทเคน
+              </span>
+            </div>
+            <div className="jongjang-persona-tabs">
+              <button type="button" className="kimi-top-btn" onClick={handleStartNewChat}>
+                <span>➕ เปิดห้องใหม่ (0 โทเคนเก่า)</span>
+              </button>
+              <button type="button" className="secondary-button" onClick={() => setShowHistoryDrawer(false)}>
+                พับเก็บ
+              </button>
+            </div>
+          </div>
+
+          {chatSessions.length === 0 ? (
+            <p className="jongjang-history-empty">
+              ยังไม่มีประวัติแชทที่แบคอัพ — ทันทีที่ลูกพี่ส่งข้อความแรก แชทจะถูกบันทึกลง Firestore อัตโนมัติครับ
+            </p>
+          ) : (
+            <div className="jongjang-history-list">
+              {chatSessions.map((sess) => {
+                const isActive = sess.id === activeSessionId
+                return (
+                  <div
+                    key={sess.id}
+                    className={`jongjang-history-item ${isActive ? 'is-active' : ''}`}
+                    onClick={() => handleSelectSession(sess)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') handleSelectSession(sess)
+                    }}
+                  >
+                    <div className="jongjang-history-item-main">
+                      <div className="jongjang-history-title-row">
+                        <EmotionAvatar emotionId={sess.lastEmotion || 'greeting'} size={22} />
+                        <strong>{sess.title}</strong>
+                        {isActive && <span className="kimi-ext-pill">กำลังเปิดอยู่</span>}
+                      </div>
+                      {sess.preview && <p className="jongjang-history-preview">{sess.preview}</p>}
+                      <div className="jongjang-module-badges">
+                        <span className="kimi-ext-pill">{sess.messageCount} ข้อความ</span>
+                        {sess.totalTokens > 0 && (
+                          <span className="kimi-ext-pill">{sess.totalTokens.toLocaleString()} tokens รวม</span>
+                        )}
+                        {sess.rollingSummary && <span className="kimi-ext-pill">🧠 มีสรุปความจำย่อ</span>}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="kimi-mini-copy"
+                      onClick={(e) => handleDeleteSession(sess.id, e)}
+                      title="ลบห้องแชทนี้"
+                    >
+                      {loadingSessionId === sess.id ? '...' : 'ลบ'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 2. AWS Connection & Passcode Setup Drawer */}
       {(showSettings || !passcode) && (
@@ -917,7 +1144,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         <div className="kimi-config-card kimi-persona-card">
           <div className="kimi-config-head">
             <div>
-              <strong>🧬 ฐานข้อมูล Persona, SOP, โปรไฟล์คุณมิก &amp; คู่มือ Suno v6</strong>
+              <strong>🧬 ฐานข้อมูล Persona, SOP, โปรไฟล์ลูกพี่ &amp; คู่มือ Suno v6</strong>
               <span>
                 จัดเก็บลง Cloud Firestore (`persona_modules`) และเชื่อมเข้าฐานความรู้ของจ๋องแจ๋งบน AWS Bedrock
               </span>
@@ -1251,10 +1478,10 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                     {Array.isArray(msg.images) && msg.images.length > 0 && (
                       <div className="kimi-msg-images">
                         {msg.images.map((im, i) =>
-                          im.dataUrl || im.vaultThumb ? (
+                          im.dataUrl || im.vaultThumb || im.thumbUrl ? (
                             <img
                               key={i}
-                              src={im.dataUrl || im.vaultThumb}
+                              src={im.dataUrl || im.vaultThumb || im.thumbUrl}
                               alt={`Attached ${i + 1}`}
                               className="kimi-msg-thumb"
                             />

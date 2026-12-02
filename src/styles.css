@@ -13365,6 +13365,89 @@ a:hover > .three-d-icon,
   }
 }
 
+/* ==========================================================================
+   FIREBASE CHAT ARCHIVE DRAWER
+   ========================================================================== */
+.jongjang-history-card {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.jongjang-history-empty {
+  margin: 0;
+  padding: 0.85rem;
+  border-radius: 0.85rem;
+  background: #F7FAF6;
+  border: 1px dashed #CFE3CF;
+  color: #4A5E52;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.jongjang-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.jongjang-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.95rem;
+  background: #FFFFFF;
+  border: 1.5px solid #DCEADC;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease;
+}
+
+.jongjang-history-item:hover {
+  border-color: #2E7D62;
+  background: #F4F9F3;
+  transform: translateY(-1px);
+}
+
+.jongjang-history-item.is-active {
+  border-color: #2E7D62;
+  background: linear-gradient(155deg, #E8F4E8 0%, #F5FAF4 100%);
+  box-shadow: 0 4px 12px rgba(46, 125, 98, 0.09);
+}
+
+.jongjang-history-item-main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.jongjang-history-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.jongjang-history-title-row strong {
+  font-size: 0.84rem;
+  color: #1C2D24;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jongjang-history-preview {
+  margin: 0;
+  font-size: 0.73rem;
+  color: #5C7064;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
 
 
 

@@ -189,6 +189,7 @@ function buildSmartSystemPrompt({
   enabledModuleIds,
   personaOverrides,
   personaBrief,
+  sessionSummary,
   vaultSummary,
   customSystemPrompt,
   latestQueryText,
@@ -246,6 +247,10 @@ function buildSmartSystemPrompt({
     sections.push('โน้ตเสริมรอบนี้:', personaBrief.trim().slice(0, 1500))
   }
 
+  if (sessionSummary && typeof sessionSummary === 'string' && sessionSummary.trim()) {
+    sections.push('ความจำย่อจากช่วงต้นของห้องแชทนี้ (สำรองไว้ใน Firebase):', sessionSummary.trim().slice(0, 950))
+  }
+
   if (identityLock) {
     sections.push(
       'IDENTITY LOCK เปิดอยู่: รักษาเอกลักษณ์บุคคล โครงหน้า อายุ และสัดส่วนจากภาพต้นฉบับอย่างเคร่งครัด (ใส่ STRICT IDENTITY LOCK ใน Positive และ altered face, different person, plastic skin ใน Negative)'
@@ -294,7 +299,7 @@ function buildSmartSystemPrompt({
   return sections.join('\n\n')
 }
 
-function sanitizeMessages(rawMessages = [], maxTurns = 14) {
+function sanitizeMessages(rawMessages = [], maxTurns = 6, oldAssistantCharCap = 1200) {
   if (!Array.isArray(rawMessages)) return []
 
   const recent = rawMessages.slice(-maxTurns)
@@ -305,7 +310,7 @@ function sanitizeMessages(rawMessages = [], maxTurns = 14) {
     if (!msg || (msg.role !== 'user' && msg.role !== 'assistant')) continue
 
     const content = []
-    const isRecentEnoughForImages = i >= recent.length - 3
+    const isRecentEnoughForImages = i >= recent.length - 2
     if (msg.role === 'user' && isRecentEnoughForImages && Array.isArray(msg.images)) {
       for (const img of msg.images.slice(0, 3)) {
         if (!img?.base64 || typeof img.base64 !== 'string') continue
@@ -322,7 +327,11 @@ function sanitizeMessages(rawMessages = [], maxTurns = 14) {
       }
     }
 
-    const text = typeof msg.text === 'string' ? msg.text.trim() : ''
+    let text = typeof msg.text === 'string' ? msg.text.trim() : ''
+    const isOlderAssistant = msg.role === 'assistant' && i < recent.length - 2
+    if (text && isOlderAssistant && oldAssistantCharCap > 0 && text.length > oldAssistantCharCap) {
+      text = `${text.slice(0, oldAssistantCharCap)}...`
+    }
     if (text) {
       content.push({ text: text.slice(0, 10000) })
     } else if (content.length > 0) {
@@ -470,8 +479,10 @@ export const handler = async (event) => {
     tier = isMusicTask ? 'suno' : isStudioTask ? 'studio' : 'quick'
   }
 
-  // In quick casual mode keep only last 6 turns and lower maxTokens so casual Q&A stays crisp & lean
-  const messages = sanitizeMessages(rawMsgs, tier === 'quick' ? 6 : 12)
+  // Short-window history: older turns stay archived in Firebase & summarized in sessionSummary
+  const windowLimit = tokenSaverMode === 'full' ? 12 : tier === 'quick' ? 4 : 6
+  const oldAssistantCap = tokenSaverMode === 'full' ? 0 : tier === 'quick' ? 600 : 1200
+  const messages = sanitizeMessages(rawMsgs, windowLimit, oldAssistantCap)
   if (messages.length === 0) {
     return jsonResponse(400, { error: 'กรุณาพิมพ์ข้อความหรือแนบรูปภาพอย่างน้อย 1 รายการ' })
   }
@@ -487,6 +498,7 @@ export const handler = async (event) => {
     enabledModuleIds: body?.enabledModuleIds,
     personaOverrides: body?.personaOverrides,
     personaBrief: body?.personaBrief,
+    sessionSummary: body?.sessionSummary,
     vaultSummary: body?.vaultSummary,
     customSystemPrompt: body?.systemPrompt,
     latestQueryText: latestText,
